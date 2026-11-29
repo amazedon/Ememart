@@ -75,6 +75,89 @@
   }
   window.callApi = callApi;
 
+  // ---- fingerprint (WebAuthn) ------------------------------------------------------------------
+  // The phone keeps a private key locked behind the fingerprint. The server only keeps the public half.
+  const Bio = (function () {
+    const KEY = 'ememart_bio_on';
+    const b64u = function (buf) { let s = ''; new Uint8Array(buf).forEach(function (x) { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+    const unb64u = function (str) { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; const b = atob(str); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+    const flag = function (v) { try { if (v === undefined) return localStorage.getItem(KEY) === '1'; if (v) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) {} return !!v; };
+    const supported = function () { return !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext); };
+    async function platformReady() {
+      if (!supported()) return false;
+      try { return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { return false; }
+    }
+    const fail = function (e) {
+      const n = e && e.name;
+      if (n === 'NotAllowedError' || n === 'AbortError') return { success: false, cancelled: true, message: 'Fingerprint cancelled.' };
+      return { success: false, message: (e && e.message) || 'Fingerprint did not work. Use your PIN or password.' };
+    };
+    async function assertion(opts, allowIds) {
+      const a = await navigator.credentials.get({ publicKey: {
+        challenge: unb64u(opts.challenge), rpId: opts.rp_id, userVerification: 'required', timeout: 60000,
+        allowCredentials: (allowIds || []).map(function (id) { return { type: 'public-key', id: unb64u(id) }; }),
+      } });
+      return { challenge_id: opts.challenge_id, id: a.id, clientDataJSON: b64u(a.response.clientDataJSON),
+        authenticatorData: b64u(a.response.authenticatorData), signature: b64u(a.response.signature) };
+    }
+    return {
+      supported: supported, platformReady: platformReady, enabled: function () { return flag(); },
+      // turn fingerprint on for this phone (asks the server with the PIN first)
+      async enroll(pin) {
+        try {
+          const o = await callApi('POST', '/me/bio/register-options', { pin: pin });
+          if (!o.success) return o;
+          const c = await navigator.credentials.create({ publicKey: {
+            challenge: unb64u(o.challenge), rp: { id: o.rp_id, name: 'Ememart' },
+            user: { id: unb64u(o.user_id), name: o.user_name, displayName: o.display_name },
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+            authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
+            timeout: 60000, attestation: 'none',
+          } });
+          const r = c.response;
+          const label = (/Android/i.test(navigator.userAgent) ? 'Android phone' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone' : 'This device');
+          const res = await callApi('POST', '/me/bio/register', {
+            challenge_id: o.challenge_id, id: c.id, clientDataJSON: b64u(r.clientDataJSON),
+            authenticatorData: b64u(r.getAuthenticatorData()), public_key: b64u(r.getPublicKey()),
+            alg: r.getPublicKeyAlgorithm(), device_label: label,
+          });
+          if (res.success) flag(true);
+          return res;
+        } catch (e) { return fail(e); }
+      },
+      async remove(pin) {
+        const r = await callApi('POST', '/me/bio/remove', { pin: pin });
+        if (r.success) flag(false);
+        return r;
+      },
+      // sign in without typing the password
+      async login() {
+        try {
+          const o = await callApi('POST', '/auth/bio/options', {});
+          if (!o.success) return o;
+          const a = await assertion(o, []);
+          const r = await callApi('POST', '/auth/bio/login', a);
+          if (!r.success) { if (/not recognised/i.test(r.message || '')) flag(false); return r; }
+          const v = await sb.auth.verifyOtp({ token_hash: r.token_hash, type: 'magiclink' });
+          if (v.error) return { success: false, message: 'Could not sign you in. Use your password.' };
+          const sess = await buildSession();
+          return { success: true, user: sess };
+        } catch (e) { return fail(e); }
+      },
+      // proof for a payment; send it as `bio` in place of `pin`
+      async confirm() {
+        try {
+          const o = await callApi('POST', '/wallet/bio/challenge', {});
+          if (!o.success) { if (/not turned on/i.test(o.message || '')) flag(false); return o; }
+          const bio = await assertion(o, o.credential_ids);
+          return { success: true, bio: bio };
+        } catch (e) { return fail(e); }
+      },
+    };
+  })();
+  window.Bio = Bio;
+  window.BIO_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>';
+
   // Builds the "session" object the rest of the app expects.
   async function buildSession() {
     const { data: u } = await sb.auth.getUser();
