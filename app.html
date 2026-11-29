@@ -4196,6 +4196,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       </div>
       
       <button type="submit" id="auth-submit-btn" class="btn-primary mt-1">Sign In to Ememart</button>
+      <button type="button" id="bio-login-btn" onclick="handleBioLogin()" style="display:none" class="w-full items-center justify-center gap-2 border border-gray-700 rounded-xl py-3 text-xs font-black text-white"><span class="bio-ic"></span><span>Sign in with fingerprint</span></button>
 
       <!-- Divider -->
       <div class="flex items-center gap-3 my-1">
@@ -5084,6 +5085,13 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
           <div id="acc-pin-status" class="text-[9px] text-gray-500 mt-0.5">Protects withdrawals, transfers & payments</div>
         </div>
         <div class="flex gap-1.5"><button id="acc-pin-reset-btn" onclick="openResetPinFlow()" class="btn-sm-outline text-[9px] whitespace-nowrap hidden">Reset</button><button id="acc-pin-btn" onclick="openChangePinFlow()" class="btn-sm-outline text-[9px] whitespace-nowrap">Set PIN</button></div>
+      </div>
+      <div id="acc-bio-row" style="display:none" class="flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3">
+        <div>
+          <div class="text-xs font-bold text-white">Fingerprint</div>
+          <div id="acc-bio-status" class="text-[9px] text-gray-500 mt-0.5">Sign in and confirm payments with your fingerprint</div>
+        </div>
+        <button id="acc-bio-btn" onclick="toggleBioSetting()" class="btn-sm-outline text-[9px] whitespace-nowrap">Turn on</button>
       </div>
       <div class="flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3">
         <div>
@@ -6400,6 +6408,64 @@ function logout(){ handleSignOut(); }
 // ============================================================
 // HANDLE AUTH
 // ============================================================
+/* ---- fingerprint ---- */
+function bioFill(){ document.querySelectorAll('.bio-ic').forEach(function(n){ if(!n.innerHTML && window.BIO_ICON) n.innerHTML = window.BIO_ICON; }); }
+async function refreshBioUi(){
+  bioFill();
+  const on = !!(window.Bio && Bio.enabled());
+  const ready = !!(window.Bio && await Bio.platformReady());
+  const lb = document.getElementById('bio-login-btn');
+  if(lb) lb.style.display = (on && ready && authMode==='signin') ? 'flex' : 'none';
+  const wb = document.getElementById('withdraw-bio-btn');
+  if(wb) wb.style.display = (on && ready) ? 'flex' : 'none';
+  const row = document.getElementById('acc-bio-row');
+  if(row){
+    row.style.display = (ready && state.session) ? 'flex' : 'none';
+    const b = document.getElementById('acc-bio-btn'), st = document.getElementById('acc-bio-status');
+    if(b) b.textContent = on ? 'Turn off' : 'Turn on';
+    if(st) st.textContent = on ? 'On for this phone. PIN and password still work.' : 'Sign in and confirm payments with your fingerprint';
+  }
+}
+async function handleBioLogin(){
+  const btn = document.getElementById('bio-login-btn');
+  if(btn) btn.disabled = true;
+  try {
+    const r = await Bio.login();
+    if(r.success && r.user){
+      const u = r.user;
+      state.session = { id:u.id, name:u.name||u.full_name, email:u.email, phone:u.phone, role:u.role||'user',
+        balance: parseFloat(String(u.balance ?? u.wallet_balance ?? 0).replace(/,/g,'')),
+        town:u.town||'', lga:u.lga||'', state:u.state||'', accountNum:'EM-'+u.id };
+      localStorage.setItem('ememart_user', JSON.stringify(state.session));
+      syncAccountDisplay();
+      showPopupNotif('🔓','Signed In!','Welcome back, '+String(state.session.name||'').split(' ')[0]+'!');
+      navTo('home');
+    } else if(!r.cancelled){
+      showPopupNotif('❌','Fingerprint sign-in', r.message || 'Use your password instead.');
+    }
+  } finally { if(btn) btn.disabled = false; refreshBioUi(); }
+}
+async function toggleBioSetting(){
+  if(!window.Bio) return;
+  if(!isPinSet()){ showPopupNotif('⚠️','Set a PIN first','Create your transaction PIN, then turn on fingerprint.'); return; }
+  const on = Bio.enabled();
+  const pin = await uiPrompt(on ? 'Enter your PIN to turn fingerprint off' : 'Enter your PIN to turn fingerprint on', {type:'password',numeric:true,maxLength:6,ok:'Continue'});
+  if(pin == null) return;
+  if(!/^\d{4,6}$/.test(pin)){ showPopupNotif('⚠️','PIN Required','Enter your 4 to 6 digit PIN.'); return; }
+  const r = on ? await Bio.remove(pin) : await Bio.enroll(pin);
+  if(r.success) showPopupNotif('✅', on ? 'Fingerprint off' : 'Fingerprint on', on ? 'You will use your PIN and password.' : 'You can now sign in and confirm payments with your fingerprint.');
+  else if(!r.cancelled) showPopupNotif('❌','Fingerprint', r.message || 'Could not change fingerprint.');
+  refreshBioUi();
+}
+async function withdrawWithBio(){
+  const r = await Bio.confirm();
+  if(!r.success){ if(!r.cancelled) showPopupNotif('❌','Fingerprint', r.message || 'Use your PIN instead.'); return; }
+  window._bioPayload = r.bio;
+  try { await processWithdrawal(); } finally { window._bioPayload = null; }
+}
+window.addEventListener('load', function(){ setTimeout(refreshBioUi, 600); });
+document.addEventListener('click', function(){ setTimeout(refreshBioUi, 300); }, true);
+
 async function handleAuth(e) {
   e.preventDefault();
   clearAllFieldErrors();
@@ -10213,8 +10279,8 @@ async function processWithdrawal(){
   if(!account_name){ showPopupNotif('⚠️','Account Name Required','Enter the bank and 10-digit account number and wait for the account name to appear.'); return; }
   if(!amount || amount < 100){ showPopupNotif('⚠️','Invalid Amount','Minimum withdrawal is ₦100.'); return; }
 
-  if(isPinSet()){
-    if(!pin){ showPopupNotif('⚠️','PIN Required','Enter your transaction PIN to continue.'); return; }
+  if(isPinSet() && !window._bioPayload){
+    if(!pin){ showPopupNotif('⚠️','PIN Required','Enter your transaction PIN or use your fingerprint.'); return; }
     if(!_pinLive() && hashPin(pin) !== getPinHash()){ showPopupNotif('❌','Wrong PIN','Transaction PIN is incorrect.'); return; }
   }
 
@@ -14995,6 +15061,7 @@ function applyBalanceVisibility(){
     <div class="flex flex-col gap-1">
       <label class="label-sm">🔐 Transaction PIN</label>
       <input type="password" id="withdraw-pin" placeholder="••••" maxlength="4" class="inp text-center text-2xl tracking-widest">
+      <button type="button" id="withdraw-bio-btn" onclick="withdrawWithBio()" style="display:none" class="w-full items-center justify-center gap-2 border border-gray-700 rounded-xl py-2 text-xs font-black text-white mt-1"><span class="bio-ic"></span><span>Use fingerprint instead</span></button>
     </div>
     <button id="withdraw-submit-btn" onclick="processWithdrawal()" class="btn-primary py-3">🏦 Withdraw Funds</button>
   </div>
