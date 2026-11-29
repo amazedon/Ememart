@@ -92,6 +92,25 @@
       if (n === 'NotAllowedError' || n === 'AbortError') return { success: false, cancelled: true, message: 'Fingerprint cancelled.' };
       return { success: false, message: (e && e.message) || 'Fingerprint did not work. Use your PIN or password.' };
     };
+    // challenges are fetched ahead of time so the fingerprint prompt opens without waiting for the network
+    const CID_KEY = 'ememart_bio_cid';
+    const cache = { confirm: null, login: null };
+    const fresh = function (c) { return c && Date.now() - c.t < 90000; };
+    const getCid = function () { try { return localStorage.getItem(CID_KEY) || ''; } catch (e) { return ''; } };
+    const setCid = function (v) { try { if (v) localStorage.setItem(CID_KEY, v); else localStorage.removeItem(CID_KEY); } catch (e) {} };
+    async function prefetch(kind) {
+      if (fresh(cache[kind]) || (cache[kind] && cache[kind].busy)) return;
+      cache[kind] = { busy: true, t: Date.now() };
+      try {
+        const o = kind === 'login' ? await callApi('POST', '/auth/bio/options', {}) : await callApi('POST', '/wallet/bio/challenge', {});
+        cache[kind] = o.success ? { o: o, t: Date.now() } : null;
+      } catch (e) { cache[kind] = null; }
+    }
+    async function takeOpts(kind) {
+      const c = cache[kind]; cache[kind] = null;
+      if (fresh(c) && c.o) return c.o;
+      return kind === 'login' ? await callApi('POST', '/auth/bio/options', {}) : await callApi('POST', '/wallet/bio/challenge', {});
+    }
     async function assertion(opts, allowIds) {
       const a = await navigator.credentials.get({ publicKey: {
         challenge: unb64u(opts.challenge), rpId: opts.rp_id, userVerification: 'required', timeout: 60000,
@@ -102,6 +121,20 @@
     }
     return {
       supported: supported, platformReady: platformReady, enabled: function () { return flag(); },
+      prefetch: prefetch,
+      // app lock: ask the phone for the fingerprint right away, with no server round trip.
+      // (It only unlocks the screen. Money and sign-in are still checked by the server.)
+      async localUnlock() {
+        const cid = getCid();
+        if (!cid) return null;                       // not known yet: the caller falls back to the server check
+        try {
+          await navigator.credentials.get({ publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: 'ememart.com', userVerification: 'required', timeout: 60000,
+            allowCredentials: [{ type: 'public-key', id: unb64u(cid) }],
+          } });
+          return { success: true };
+        } catch (e) { return fail(e); }
+      },
       // turn fingerprint on for this phone (asks the server with the PIN first)
       async enroll(pin) {
         try {
@@ -121,19 +154,19 @@
             authenticatorData: b64u(r.getAuthenticatorData()), public_key: b64u(r.getPublicKey()),
             alg: r.getPublicKeyAlgorithm(), device_label: label,
           });
-          if (res.success) flag(true);
+          if (res.success) { flag(true); setCid(c.id); }
           return res;
         } catch (e) { return fail(e); }
       },
       async remove(pin) {
         const r = await callApi('POST', '/me/bio/remove', { pin: pin });
-        if (r.success) flag(false);
+        if (r.success) { flag(false); setCid(''); }
         return r;
       },
       // sign in without typing the password
       async login() {
         try {
-          const o = await callApi('POST', '/auth/bio/options', {});
+          const o = await takeOpts('login');
           if (!o.success) return o;
           const a = await assertion(o, []);
           const r = await callApi('POST', '/auth/bio/login', a);
@@ -147,9 +180,10 @@
       // proof for a payment; send it as `bio` in place of `pin`
       async confirm() {
         try {
-          const o = await callApi('POST', '/wallet/bio/challenge', {});
+          const o = await takeOpts('confirm');
           if (!o.success) { if (/not turned on/i.test(o.message || '')) flag(false); return o; }
           const bio = await assertion(o, o.credential_ids);
+          if (bio.id) setCid(bio.id);
           return { success: true, bio: bio };
         } catch (e) { return fail(e); }
       },
