@@ -6423,7 +6423,7 @@ async function refreshBioUi(){
     row.style.display = state.session ? 'flex' : 'none';
     const b = document.getElementById('acc-bio-btn'), st = document.getElementById('acc-bio-status');
     if(b){ b.textContent = on ? 'Turn off' : 'Turn on'; b.disabled = !ready && !on; b.style.opacity = (!ready && !on) ? '.4' : ''; }
-    if(st) st.textContent = (!ready && !on) ? 'Not available here. Set a fingerprint or screen lock on your phone, and open Ememart in Chrome or the app.' : on ? 'On for this phone. PIN and password still work.' : 'Sign in and confirm payments with your fingerprint';
+    if(st) st.textContent = (!ready && !on) ? (!window.Bio ? 'Update needed. Close the app and open it again.' : !Bio.supported() ? 'This browser cannot use fingerprint. Open Ememart in Chrome.' : 'Your phone says no fingerprint or screen lock is set up for websites. Check Android settings.') : on ? 'On for this phone. PIN and password still work.' : 'Sign in and confirm payments with your fingerprint';
   }
 }
 async function handleBioLogin(){
@@ -6433,9 +6433,7 @@ async function handleBioLogin(){
     const r = await Bio.login();
     if(r.success && r.user){
       const u = r.user;
-      state.session = { id:u.id, name:u.name||u.full_name, email:u.email, phone:u.phone, role:u.role||'user',
-        balance: parseFloat(String(u.balance ?? u.wallet_balance ?? 0).replace(/,/g,'')),
-        town:u.town||'', lga:u.lga||'', state:u.state||'', accountNum:'EM-'+u.id };
+      state.session = Object.assign({}, u, { name: u.name || u.full_name, balance: parseFloat(String(u.balance ?? u.wallet_balance ?? 0).replace(/,/g,'')) });
       localStorage.setItem('ememart_user', JSON.stringify(state.session));
       syncAccountDisplay();
       showPopupNotif('🔓','Signed In!','Welcome back, '+String(state.session.name||'').split(' ')[0]+'!');
@@ -6486,12 +6484,7 @@ async function handleAuth(e) {
       const res = await apiPost('auth.php', 'login', { identifier: emailInput, password: passwordInput });
       if (res.success) {
         const u = res.data?.user || res.user;
-        state.session = {
-          id: u.id, name: u.full_name, email: u.email,
-          phone: u.phone, role: u.role || 'user',
-          balance: parseFloat(String(u.wallet_balance ?? u.balance ?? 0).replace(/,/g,'')),
-          town: u.town || '', lga: u.lga || '', state: u.state || '', accountNum: 'EM-' + u.id
-        };
+        state.session = Object.assign({}, u, { name: u.name || u.full_name, balance: parseFloat(String(u.wallet_balance ?? u.balance ?? 0).replace(/,/g,'')) });
         if (rememberMeChecked) localStorage.setItem('ememart_saved_email', emailInput);
         localStorage.setItem('ememart_user', JSON.stringify(state.session));
         syncAccountDisplay();
