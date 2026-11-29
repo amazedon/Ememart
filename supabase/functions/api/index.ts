@@ -347,6 +347,107 @@ export async function getSetting<T = any>(key: string): Promise<T> {
   return data.value as T;
 }
 
+
+// ===== Fingerprint (WebAuthn) =====
+const RP_ID = () => Deno.env.get("WEBAUTHN_RP_ID") ?? "ememart.com";
+const RP_ORIGINS = () => (Deno.env.get("WEBAUTHN_ORIGINS") ?? "https://www.ememart.com,https://ememart.com").split(",").map((x) => x.trim());
+const b64uToBytes = (s: string) => {
+  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "="));
+  return Uint8Array.from(b, (ch) => ch.charCodeAt(0));
+};
+const bytesToB64u = (u: Uint8Array) => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const bytesToB64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
+const b64ToBytes = (s: string) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
+const eqBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/** Makes a one-time challenge that lives 2 minutes. */
+export async function newBioChallenge(userId: string | null, purpose: "register" | "login" | "confirm") {
+  const chal = bytesToB64u(crypto.getRandomValues(new Uint8Array(32)));
+  const { data, error } = await admin.from("webauthn_challenges")
+    .insert({ user_id: userId, purpose, challenge: chal }).select("id").single();
+  if (error || !data) throw new HttpError(500, "Could not start fingerprint check");
+  // tidy old rows now and then
+  if (Math.random() < 0.05) await admin.from("webauthn_challenges").delete().lt("expires_at", new Date(Date.now() - 3600_000).toISOString());
+  return { challenge_id: data.id as string, challenge: chal };
+}
+
+async function takeChallenge(id: string, purpose: string, userId: string | null): Promise<string> {
+  // single use: flip used=false -> true atomically
+  const { data } = await admin.from("webauthn_challenges").update({ used: true })
+    .eq("id", id).eq("used", false).eq("purpose", purpose).gt("expires_at", new Date().toISOString())
+    .select("challenge,user_id").maybeSingle();
+  if (!data) throw new HttpError(400, "Fingerprint check expired. Try again.");
+  if (userId && data.user_id && data.user_id !== userId) throw new HttpError(403, "Fingerprint check does not belong to this account");
+  return data.challenge as string;
+}
+
+function derToRaw(der: Uint8Array): Uint8Array {
+  // ECDSA DER (30 len 02 rlen r 02 slen s) -> 64 byte r||s
+  let o = 2; if (der[1] & 0x80) o = 2 + (der[1] & 0x7f);
+  if (der[o] !== 0x02) throw new Error("bad sig");
+  let rl = der[o + 1]; let r = der.slice(o + 2, o + 2 + rl); o = o + 2 + rl;
+  if (der[o] !== 0x02) throw new Error("bad sig");
+  let sl = der[o + 1]; let s = der.slice(o + 2, o + 2 + sl);
+  const fix = (x: Uint8Array) => { while (x.length > 32 && x[0] === 0) x = x.slice(1); const out = new Uint8Array(32); out.set(x, 32 - x.length); return out; };
+  const out = new Uint8Array(64); out.set(fix(r), 0); out.set(fix(s), 32); return out;
+}
+
+type BioAssertion = { id: string; clientDataJSON: string; authenticatorData: string; signature: string };
+
+/** Checks the browser's fingerprint answer. Returns the credential row. Throws on anything wrong. */
+export async function verifyAssertion(a: BioAssertion, expectedChallenge: string, cred: { public_key: string; alg: number; sign_count: number }) {
+  const cdBytes = b64uToBytes(a.clientDataJSON);
+  const cd = JSON.parse(new TextDecoder().decode(cdBytes));
+  if (cd.type !== "webauthn.get") throw new HttpError(400, "Wrong fingerprint response type");
+  if (cd.challenge !== expectedChallenge) throw new HttpError(400, "Fingerprint challenge mismatch");
+  if (!RP_ORIGINS().includes(cd.origin)) throw new HttpError(400, "Fingerprint came from an unknown site");
+  const ad = b64uToBytes(a.authenticatorData);
+  if (ad.length < 37) throw new HttpError(400, "Bad authenticator data");
+  const rpHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(RP_ID())));
+  if (!eqBytes(ad.slice(0, 32), rpHash)) throw new HttpError(400, "Fingerprint is for a different site");
+  const flags = ad[32];
+  if (!(flags & 0x01)) throw new HttpError(400, "User presence missing");
+  if (!(flags & 0x04)) throw new HttpError(400, "Fingerprint was not verified on the phone");
+  const counter = new DataView(ad.buffer, ad.byteOffset + 33, 4).getUint32(0, false);
+  if (counter !== 0 && Number(cred.sign_count) !== 0 && counter <= Number(cred.sign_count)) throw new HttpError(401, "This fingerprint credential looks cloned");
+  const cdHash = new Uint8Array(await crypto.subtle.digest("SHA-256", cdBytes));
+  const signed = new Uint8Array(ad.length + 32); signed.set(ad, 0); signed.set(cdHash, ad.length);
+  const spki = b64ToBytes(cred.public_key);
+  const sig = b64uToBytes(a.signature);
+  let ok = false;
+  try {
+    if (cred.alg === -7) {
+      const key = await crypto.subtle.importKey("spki", spki, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, derToRaw(sig), signed);
+    } else if (cred.alg === -257) {
+      const key = await crypto.subtle.importKey("spki", spki, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+      ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, sig, signed);
+    }
+  } catch { ok = false; }
+  if (!ok) throw new HttpError(401, "Fingerprint not recognised");
+  return counter;
+}
+
+const bioSchema = z.object({
+  challenge_id: z.string().uuid(),
+  id: z.string().min(1).max(1024), clientDataJSON: z.string().max(8192),
+  authenticatorData: z.string().max(4096), signature: z.string().max(4096),
+});
+
+/** Confirms a payment with either the PIN or a fingerprint. Use this wherever a PIN was required. */
+export async function confirmWithPinOrBio(p: Profile, b: { pin?: string; bio?: z.infer<typeof bioSchema> }) {
+  if (b.bio) {
+    const chal = await takeChallenge(b.bio.challenge_id, "confirm", p.id);
+    const { data: cred } = await admin.from("webauthn_credentials").select("*").eq("id", b.bio.id).eq("user_id", p.id).maybeSingle();
+    if (!cred) throw new HttpError(401, "Fingerprint not recognised. Use your PIN.");
+    const counter = await verifyAssertion(b.bio, chal, cred);
+    await admin.from("webauthn_credentials").update({ sign_count: counter, last_used_at: new Date().toISOString() }).eq("id", cred.id);
+    return;
+  }
+  if (!b.pin) throw new HttpError(400, "Enter your PIN or use your fingerprint");
+  await checkPin(p, b.pin);
+}
+
 /** Checks the transaction PIN with lockout (5 wrong tries -> 15 minutes). */
 export async function checkPin(p: Profile, pin: string) {
   if (p.pin_locked_until && new Date(p.pin_locked_until) > new Date()) {
@@ -448,6 +549,99 @@ me.post("/me/pin/reset", async (c) => {
   await admin.from("profiles").update({ pin_hash: await hashPin(pin), pin_failed: 0, pin_locked_until: null }).eq("id", p.id);
   await audit(p.id, "pin_reset", p.id, {});
   return c.json({ ok: true });
+});
+
+
+// ----- fingerprint -----
+me.get("/me/bio", async (c) => {
+  const p = c.get("profile");
+  const { data } = await admin.from("webauthn_credentials").select("id,device_label,created_at,last_used_at").eq("user_id", p.id).order("created_at");
+  return c.json({ credentials: data ?? [] });
+});
+
+// Step 1 of turning fingerprint on: prove it is you with the PIN, get a challenge.
+me.post("/me/bio/register-options", async (c) => {
+  const p = c.get("profile");
+  const { pin } = await parseBody(c, z.object({ pin: pinSchema }));
+  await checkPin(p, pin);
+  const { count } = await admin.from("webauthn_credentials").select("id", { count: "exact", head: true }).eq("user_id", p.id);
+  if ((count ?? 0) >= 5) throw new HttpError(400, "You already have 5 fingerprints on this account. Remove one first.");
+  const ch = await newBioChallenge(p.id, "register");
+  return c.json({ ...ch, rp_id: RP_ID(), user_id: bytesToB64u(new TextEncoder().encode(p.id)), user_name: p.email ?? c.get("email") ?? p.id, display_name: p.full_name ?? "Ememart user" });
+});
+
+// Step 2: the phone made a key pair behind the fingerprint; we keep the public half.
+me.post("/me/bio/register", async (c) => {
+  const p = c.get("profile");
+  const b = await parseBody(c, z.object({
+    challenge_id: z.string().uuid(), id: z.string().min(1).max(1024), clientDataJSON: z.string().max(8192),
+    authenticatorData: z.string().max(4096), public_key: z.string().min(40).max(2048), alg: z.number().int(),
+    device_label: z.string().max(60).optional(),
+  }));
+  if (b.alg !== -7 && b.alg !== -257) throw new HttpError(400, "This phone uses a fingerprint type we do not support yet");
+  const chal = await takeChallenge(b.challenge_id, "register", p.id);
+  const cd = JSON.parse(new TextDecoder().decode(b64uToBytes(b.clientDataJSON)));
+  if (cd.type !== "webauthn.create" || cd.challenge !== chal) throw new HttpError(400, "Fingerprint setup did not match");
+  if (!RP_ORIGINS().includes(cd.origin)) throw new HttpError(400, "Fingerprint came from an unknown site");
+  const ad = b64uToBytes(b.authenticatorData);
+  const rpHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(RP_ID())));
+  if (ad.length < 37 || !eqBytes(ad.slice(0, 32), rpHash)) throw new HttpError(400, "Fingerprint is for a different site");
+  if (!(ad[32] & 0x04)) throw new HttpError(400, "Fingerprint was not verified on the phone");
+  const spki = b64ToBytes(b.public_key.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(b.public_key.length / 4) * 4, "="));
+  try {
+    if (b.alg === -7) await crypto.subtle.importKey("spki", spki, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    else await crypto.subtle.importKey("spki", spki, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  } catch { throw new HttpError(400, "Could not read the fingerprint key"); }
+  const { error } = await admin.from("webauthn_credentials").insert({
+    id: b.id, user_id: p.id, public_key: bytesToB64(spki), alg: b.alg, device_label: b.device_label ?? null,
+  });
+  if (error) throw new HttpError(409, "This fingerprint is already registered");
+  await audit(p.id, "bio_enabled", p.id, { label: b.device_label ?? null });
+  return c.json({ ok: true });
+});
+
+me.post("/me/bio/remove", async (c) => {
+  const p = c.get("profile");
+  const b = await parseBody(c, z.object({ pin: pinSchema, id: z.string().min(1).max(1024).optional() }));
+  await checkPin(p, b.pin);
+  let q = admin.from("webauthn_credentials").delete().eq("user_id", p.id);
+  if (b.id) q = q.eq("id", b.id);
+  await q;
+  await audit(p.id, "bio_removed", p.id, {});
+  return c.json({ ok: true });
+});
+
+// Challenge for confirming a payment with the fingerprint.
+me.post("/wallet/bio/challenge", async (c) => {
+  const p = c.get("profile");
+  const { data } = await admin.from("webauthn_credentials").select("id").eq("user_id", p.id);
+  if (!data?.length) throw new HttpError(400, "Fingerprint is not turned on");
+  const ch = await newBioChallenge(p.id, "confirm");
+  return c.json({ ...ch, rp_id: RP_ID(), credential_ids: data.map((r) => r.id) });
+});
+
+// ----- fingerprint sign-in (no login needed yet) -----
+me.post("/auth/bio/options", async () => {
+  const ch = await newBioChallenge(null, "login");
+  return Response.json({ ...ch, rp_id: RP_ID() }, { headers: corsHeaders });
+});
+
+me.post("/auth/bio/login", async (c) => {
+  const b = await parseBody(c, bioSchema);
+  const chal = await takeChallenge(b.challenge_id, "login", null);
+  const { data: cred } = await admin.from("webauthn_credentials").select("*").eq("id", b.id).maybeSingle();
+  if (!cred) throw new HttpError(401, "Fingerprint not recognised. Sign in with your password.");
+  const counter = await verifyAssertion(b, chal, cred);
+  const { data: prof } = await admin.from("profiles").select("status").eq("id", cred.user_id).maybeSingle();
+  if (!prof || prof.status !== "active") throw new HttpError(403, "Account suspended");
+  const { data: u } = await admin.auth.admin.getUserById(cred.user_id);
+  const email = u?.user?.email;
+  if (!email) throw new HttpError(400, "No email on this account. Sign in with your password.");
+  const { data: link, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  if (error || !link?.properties?.hashed_token) throw new HttpError(500, "Could not sign you in. Use your password.");
+  await admin.from("webauthn_credentials").update({ sign_count: counter, last_used_at: new Date().toISOString() }).eq("id", cred.id);
+  await audit(cred.user_id, "bio_login", cred.user_id, {});
+  return c.json({ token_hash: link.properties.hashed_token, email });
 });
 
 // ----- delete my account -----
@@ -1172,9 +1366,9 @@ wallet.post("/wallet/withdraw", async (c) => {
   if (p.country !== "NG") throw new HttpError(403, "Withdrawals are only available in Nigeria for now");
   const b = await parseBody(c, z.object({
     amount_kobo: z.number().int().min(10_000), bank_code: z.string().regex(/^\d{6}$/),
-    account_number: z.string().regex(/^\d{10}$/), pin: pinSchema,
+    account_number: z.string().regex(/^\d{10}$/), pin: pinSchema.optional(), bio: bioSchema.optional(),
   }));
-  await checkPin(p, b.pin);
+  await confirmWithPinOrBio(p, b);
   const lim = (await getSetting("wallet_limits"))[tierOf(p.verified)];
   const netOut = -(await last24hSum(p.id, ["withdrawal", "withdrawal_reversal"]));
   if (netOut + b.amount_kobo > lim.daily_withdrawal) throw new HttpError(400, "Daily withdrawal limit reached");
@@ -1273,11 +1467,11 @@ async function visiblePost(id: string) {
 orders.post("/orders", async (c) => {
   const p = c.get("profile");
   const b = await parseBody(c, z.object({
-    post_id: z.string().uuid(), quantity: z.number().int().min(1).max(100).default(1), pin: pinSchema,
+    post_id: z.string().uuid(), quantity: z.number().int().min(1).max(100).default(1), pin: pinSchema.optional(), bio: bioSchema.optional(),
     delivery_fee_kobo: z.number().int().min(0).max(200_000).default(0),
     address: z.string().min(3).max(300), note: z.string().max(500).optional(),
   }));
-  await checkPin(p, b.pin);
+  await confirmWithPinOrBio(p, b);
   const post = await visiblePost(b.post_id);
   if (post.type === "booking") throw new HttpError(400, "Use /bookings for pre-orders");
   if (post.extra && post.extra.qty !== undefined && Number(post.extra.qty) < b.quantity) throw new HttpError(400, "Not enough portions left");
@@ -1438,9 +1632,9 @@ orders.post("/bookings", async (c) => {
   const p = c.get("profile");
   const b = await parseBody(c, z.object({
     post_id: z.string().uuid(), event_at: z.string().datetime(), quantity: z.number().int().min(1).max(10000),
-    pay: z.enum(["deposit", "full"]).default("deposit"), note: z.string().max(1000).optional(), pin: pinSchema,
+    pay: z.enum(["deposit", "full"]).default("deposit"), note: z.string().max(1000).optional(), pin: pinSchema.optional(), bio: bioSchema.optional(),
   }));
-  await checkPin(p, b.pin);
+  await confirmWithPinOrBio(p, b);
   const post = await visiblePost(b.post_id);
   if (post.type !== "booking") throw new HttpError(400, "This post does not take bookings");
   const when = new Date(b.event_at);
@@ -1504,8 +1698,8 @@ const PLATFORM = "00000000-0000-0000-0000-000000000001";
 
 market.post("/boosts", async (c) => {
   const p = c.get("profile");
-  const b = await parseBody(c, z.object({ post_id: z.string().uuid(), hours: z.number().int(), pin: pinSchema }));
-  await checkPin(p, b.pin);
+  const b = await parseBody(c, z.object({ post_id: z.string().uuid(), hours: z.number().int(), pin: pinSchema.optional(), bio: bioSchema.optional() }));
+  await confirmWithPinOrBio(p, b);
   const prices = await getSetting<Record<string, number>>("boost_prices");
   const base = prices[String(b.hours)];
   const price = base && (p.tier === "pro" || p.tier === "premium") ? Math.floor(base / 2) : base;
@@ -1526,12 +1720,12 @@ market.post("/boosts", async (c) => {
 // Vendor tier, paid monthly from the wallet
 market.post("/tier", async (c) => {
   const p = c.get("profile");
-  const b = await parseBody(c, z.object({ tier: z.enum(["free", "pro", "premium"]), pin: pinSchema }));
+  const b = await parseBody(c, z.object({ tier: z.enum(["free", "pro", "premium"]), pin: pinSchema.optional(), bio: bioSchema.optional() }));
   if (b.tier === "free") {
     await admin.from("profiles").update({ tier: "free", tier_expires_at: null }).eq("id", p.id);
     return c.json({ tier: "free" });
   }
-  await checkPin(p, b.pin);
+  await confirmWithPinOrBio(p, b);
   const price = (await getSetting<Record<string, number>>("vendor_tiers"))[b.tier];
   const id = crypto.randomUUID();
   const { error } = await admin.rpc("ledger_post", { p_user: p.id, p_amount: -price, p_kind: "tier", p_ref: b.tier, p_idem: `tier:${id}` });
@@ -2318,7 +2512,7 @@ app.get("/health", (c) => c.json({ ok: true }));
 
 // Everything below needs a signed-in, non-suspended user.
 app.use("*", async (c, next) => {
-  if (c.req.path.endsWith("/health")) return next();
+  if (c.req.path.endsWith("/health") || c.req.path.includes("/auth/bio/")) return next();
   const token = c.req.header("Authorization")?.replace(/^Bearer /i, "");
   if (!token) throw new HttpError(401, "Not signed in");
   const { data, error } = await admin.auth.getUser(token);
