@@ -5100,6 +5100,19 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         </div>
         <button id="acc-biolock-btn" onclick="toggleBioLock()" class="btn-sm-outline text-[9px] whitespace-nowrap">Turn on</button>
       </div>
+      <div id="acc-biolock-time-row" style="display:none" class="flex items-center justify-between gap-3 bg-gray-950 border border-gray-800 rounded-xl p-3">
+        <div>
+          <div class="text-xs font-bold text-white">Auto-lock</div>
+          <div class="text-[9px] text-gray-500 mt-0.5">Lock after you have been away for</div>
+        </div>
+        <select id="acc-biolock-time" onchange="setBioLockDelay(this.value)" class="inp text-xs" style="width:auto;min-width:130px">
+          <option value="2000">Immediately</option>
+          <option value="60000">1 minute</option>
+          <option value="300000">5 minutes</option>
+          <option value="900000">15 minutes</option>
+          <option value="1800000">30 minutes</option>
+        </select>
+      </div>
       <div class="flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3">
         <div>
           <div class="text-xs font-bold text-white">Push notifications</div>
@@ -6430,7 +6443,9 @@ async function refreshBioUi(){
     const lon = bioLockOn();
     lrow.style.display = (state.session && on && ready) ? 'flex' : 'none';
     const lb2 = document.getElementById('acc-biolock-btn'); if(lb2) lb2.textContent = lon ? 'Turn off' : 'Turn on';
-    const ls = document.getElementById('acc-biolock-status'); if(ls) ls.textContent = lon ? 'On. Ememart asks for your fingerprint when you open it.' : 'Ask for your fingerprint every time you open Ememart';
+    const tr = document.getElementById('acc-biolock-time-row'); if(tr) tr.style.display = (state.session && on && ready && lon) ? 'flex' : 'none';
+    const sel = document.getElementById('acc-biolock-time'); if(sel && document.activeElement!==sel) sel.value = String(bioDelay());
+    const ls = document.getElementById('acc-biolock-status'); if(ls) ls.textContent = lon ? 'On. Ememart asks for your fingerprint after you have been away.' : 'Ask for your fingerprint every time you open Ememart';
   }
   const row = document.getElementById('acc-bio-row');
   if(row){
@@ -6479,7 +6494,9 @@ async function withdrawWithBio(){
 
 /* ---- app lock ---- */
 const BIO_LOCK_KEY = 'ememart_bio_lock';
-const BIO_RELOCK_MS = 2 * 60 * 1000;      // lock again after 2 minutes away
+const BIO_DELAY_KEY = 'ememart_bio_lock_ms';
+function bioDelay(){ try{ const v = parseInt(localStorage.getItem(BIO_DELAY_KEY),10); return v>=2000 ? v : 2000; }catch(e){ return 2000; } }   // 2 seconds minimum, so the fingerprint sheet itself does not count
+function setBioLockDelay(v){ try{ localStorage.setItem(BIO_DELAY_KEY, String(parseInt(v,10)||2000)); }catch(e){} }
 let _bioUnlocked = false, _bioHiddenAt = 0, _bioLockBusy = false;
 function bioLockOn(){ try{ return localStorage.getItem(BIO_LOCK_KEY)==='1'; }catch(e){ return false; } }
 function bioLockWanted(){
@@ -6536,8 +6553,9 @@ async function toggleBioLock(){
   refreshBioUi();
 }
 document.addEventListener('visibilitychange', function(){
-  if(document.hidden){ _bioHiddenAt = Date.now(); return; }
-  if(_bioHiddenAt && Date.now() - _bioHiddenAt > BIO_RELOCK_MS){ _bioUnlocked = false; bioLockCheck(); }
+  if(document.hidden){ _bioHiddenAt = _bioLockBusy ? 0 : Date.now(); return; }
+  if(_bioHiddenAt && Date.now() - _bioHiddenAt > bioDelay() && !_bioLockBusy){ _bioUnlocked = false; bioLockCheck(); }
+  _bioHiddenAt = 0;
 });
 window.addEventListener('pageshow', function(){ setTimeout(bioLockCheck, 100); });
 window.addEventListener('load', function(){ setTimeout(refreshBioUi, 600); setTimeout(bioLockCheck, 200); });
