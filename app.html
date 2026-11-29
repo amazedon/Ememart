@@ -4040,7 +4040,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
   </button>
   <button type="button" class="menu-sec-head" onclick="toggleTheme()">
     <span class="text-[11px] font-black text-white uppercase tracking-widest">Dark mode</span>
-    <span id="theme-state" class="text-[11px] font-black" style="margin-left:auto;color:#10b981">Off</span>
+    <span id="theme-state" class="sw" role="switch" aria-checked="false" aria-label="Dark mode" style="margin-left:auto"><span></span></span>
   </button>
 
     <section class="flex flex-col gap-2">
@@ -5086,19 +5086,12 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         </div>
         <div class="flex gap-1.5"><button id="acc-pin-reset-btn" onclick="openResetPinFlow()" class="btn-sm-outline text-[9px] whitespace-nowrap hidden">Reset</button><button id="acc-pin-btn" onclick="openChangePinFlow()" class="btn-sm-outline text-[9px] whitespace-nowrap">Set PIN</button></div>
       </div>
-      <div id="acc-bio-row" style="display:none" class="flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3">
+      <div id="acc-bio-row" style="display:none" class="flex items-center justify-between gap-3 bg-gray-950 border border-gray-800 rounded-xl p-3">
         <div>
           <div class="text-xs font-bold text-white">Fingerprint</div>
-          <div id="acc-bio-status" class="text-[9px] text-gray-500 mt-0.5">Sign in and confirm payments with your fingerprint</div>
+          <div id="acc-bio-status" class="text-[9px] text-gray-500 mt-0.5">Sign in, confirm payments and lock the app with your fingerprint</div>
         </div>
-        <button id="acc-bio-btn" onclick="toggleBioSetting()" class="btn-sm-outline text-[9px] whitespace-nowrap">Turn on</button>
-      </div>
-      <div id="acc-biolock-row" style="display:none" class="flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3">
-        <div>
-          <div class="text-xs font-bold text-white">Lock app with fingerprint</div>
-          <div id="acc-biolock-status" class="text-[9px] text-gray-500 mt-0.5">Ask for your fingerprint every time you open Ememart</div>
-        </div>
-        <button id="acc-biolock-btn" onclick="toggleBioLock()" class="btn-sm-outline text-[9px] whitespace-nowrap">Turn on</button>
+        <button type="button" id="acc-bio-sw" class="sw" role="switch" aria-checked="false" aria-label="Fingerprint" onclick="toggleBioSetting()"><span></span></button>
       </div>
       <div id="acc-biolock-time-row" style="display:none" class="flex items-center justify-between gap-3 bg-gray-950 border border-gray-800 rounded-xl p-3">
         <div>
@@ -5118,7 +5111,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
           <div class="text-xs font-bold text-white">Push notifications</div>
           <div id="acc-push-status" class="text-[9px] text-gray-500 mt-0.5">Get order and payment alerts on this device</div>
         </div>
-        <button id="acc-push-btn" onclick="togglePushSetting()" class="btn-sm-outline text-[9px] whitespace-nowrap">Turn on</button>
+        <button type="button" id="acc-push-btn" class="sw" role="switch" aria-checked="false" aria-label="Push notifications" onclick="togglePushSetting()"><span></span></button>
       </div>
       <div class="flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3">
         <div>
@@ -6242,7 +6235,7 @@ function applyTheme(theme, persist){
   document.querySelectorAll('.theme-btn').forEach(btn => {
     btn.textContent = theme === 'light' ? 'Switch to dark' : 'Switch to light';
   });
-  document.querySelectorAll('#theme-state').forEach(i => { i.textContent = theme === 'dark' ? 'On' : 'Off'; });
+  document.querySelectorAll('#theme-state').forEach(i => { i.setAttribute('aria-checked', theme === 'dark' ? 'true' : 'false'); });
   document.querySelectorAll('.theme-ico-moon').forEach(i => i.classList.toggle('hidden', theme === 'dark'));
   document.querySelectorAll('.theme-ico-sun').forEach(i => i.classList.toggle('hidden', theme !== 'dark'));
   const meta = document.querySelector('meta[name=theme-color]');
@@ -6438,22 +6431,15 @@ async function refreshBioUi(){
   if(lb) lb.style.display = (on && ready && authMode==='signin') ? 'flex' : 'none';
   const wb = document.getElementById('withdraw-bio-btn');
   if(wb) wb.style.display = (on && ready) ? 'flex' : 'none';
-  const lrow = document.getElementById('acc-biolock-row');
-  if(lrow){
-    const lon = bioLockOn();
-    lrow.style.display = (state.session && on && ready) ? 'flex' : 'none';
-    const lb2 = document.getElementById('acc-biolock-btn'); if(lb2) lb2.textContent = lon ? 'Turn off' : 'Turn on';
-    const tr = document.getElementById('acc-biolock-time-row'); if(tr) tr.style.display = (state.session && on && ready && lon) ? 'flex' : 'none';
-    const sel = document.getElementById('acc-biolock-time'); if(sel && document.activeElement!==sel) sel.value = String(bioDelay());
-    const ls = document.getElementById('acc-biolock-status'); if(ls) ls.textContent = lon ? 'On. Ememart asks for your fingerprint after you have been away.' : 'Ask for your fingerprint every time you open Ememart';
-  }
   const row = document.getElementById('acc-bio-row');
   if(row){
     row.style.display = state.session ? 'flex' : 'none';
-    const b = document.getElementById('acc-bio-btn'), st = document.getElementById('acc-bio-status');
-    if(b){ b.textContent = on ? 'Turn off' : 'Turn on'; b.disabled = !ready && !on; b.style.opacity = (!ready && !on) ? '.4' : ''; }
-    if(st) st.textContent = (!ready && !on) ? (!window.Bio ? 'Update needed. Close the app and open it again.' : !Bio.supported() ? 'This browser cannot use fingerprint. Open Ememart in Chrome.' : 'Your phone says no fingerprint or screen lock is set up for websites. Check Android settings.') : on ? 'On for this phone. PIN and password still work.' : 'Sign in and confirm payments with your fingerprint';
+    const sw = document.getElementById('acc-bio-sw'), st = document.getElementById('acc-bio-status');
+    if(sw){ sw.setAttribute('aria-checked', on ? 'true' : 'false'); sw.disabled = !ready && !on; }
+    if(st) st.textContent = (!ready && !on) ? (!window.Bio ? 'Update needed. Close the app and open it again.' : !Bio.supported() ? 'This browser cannot use fingerprint. Open Ememart in Chrome.' : 'Your phone says no fingerprint or screen lock is set up for websites. Check Android settings.') : on ? 'On. Sign in, payments and the app lock use your fingerprint. PIN and password still work.' : 'Sign in, confirm payments and lock the app with your fingerprint';
   }
+  const tr = document.getElementById('acc-biolock-time-row'); if(tr) tr.style.display = (state.session && on && ready) ? 'flex' : 'none';
+  const sel = document.getElementById('acc-biolock-time'); if(sel && document.activeElement!==sel) sel.value = String(bioDelay());
 }
 async function handleBioLogin(){
   const btn = document.getElementById('bio-login-btn');
@@ -6479,8 +6465,10 @@ async function toggleBioSetting(){
   const pin = await uiPrompt(on ? 'Enter your PIN to turn fingerprint off' : 'Enter your PIN to turn fingerprint on', {type:'password',numeric:true,maxLength:6,ok:'Continue'});
   if(pin == null) return;
   if(!/^\d{4,6}$/.test(pin)){ showPopupNotif('⚠️','PIN Required','Enter your 4 to 6 digit PIN.'); return; }
-  const r = on ? await Bio.remove(pin) : await Bio.enroll(pin);
-  if(on && r.success){ try{ localStorage.removeItem(BIO_LOCK_KEY); }catch(e){} }
+  _bioSuspend = true;
+  let r; try{ r = on ? await Bio.remove(pin) : await Bio.enroll(pin); } finally { setTimeout(function(){ _bioSuspend = false; }, 1500); }
+  if(r.success) _bioUnlocked = true;
+  if(!on && r.success){ _bioUnlocked = true; }
   if(r.success) showPopupNotif('✅', on ? 'Fingerprint off' : 'Fingerprint on', on ? 'You will use your PIN and password.' : 'You can now sign in and confirm payments with your fingerprint.');
   else if(!r.cancelled) showPopupNotif('❌','Fingerprint', r.message || 'Could not change fingerprint.');
   refreshBioUi();
@@ -6497,8 +6485,8 @@ const BIO_LOCK_KEY = 'ememart_bio_lock';
 const BIO_DELAY_KEY = 'ememart_bio_lock_ms';
 function bioDelay(){ try{ const v = parseInt(localStorage.getItem(BIO_DELAY_KEY),10); return v>=2000 ? v : 2000; }catch(e){ return 2000; } }   // 2 seconds minimum, so the fingerprint sheet itself does not count
 function setBioLockDelay(v){ try{ localStorage.setItem(BIO_DELAY_KEY, String(parseInt(v,10)||2000)); }catch(e){} }
-let _bioUnlocked = false, _bioHiddenAt = 0, _bioLockBusy = false;
-function bioLockOn(){ try{ return localStorage.getItem(BIO_LOCK_KEY)==='1'; }catch(e){ return false; } }
+let _bioUnlocked = false, _bioHiddenAt = 0, _bioLockBusy = false, _bioSuspend = false;
+function bioLockOn(){ return !!(window.Bio && Bio.enabled()); }   // the lock follows the Fingerprint switch
 function bioLockWanted(){
   let signedIn = !!state.session; try{ if(!signedIn) signedIn = !!localStorage.getItem('ememart_user'); }catch(e){}
   return bioLockOn() && signedIn && window.Bio && Bio.enabled();
@@ -6537,24 +6525,13 @@ async function bioUnlock(){
   } finally { _bioLockBusy = false; }
 }
 async function bioLockSignOut(){
-  try{ localStorage.removeItem(BIO_LOCK_KEY); }catch(e){}
   bioLockHide();
   await handleSignOut();
 }
 function bioLockCheck(){ if(!_bioUnlocked && bioLockWanted()) bioLockShow(); }
-async function toggleBioLock(){
-  if(!window.Bio || !Bio.enabled()) return;
-  if(bioLockOn()){ try{ localStorage.removeItem(BIO_LOCK_KEY); }catch(e){} showPopupNotif('✅','App lock off','Ememart will open without asking for your fingerprint.'); refreshBioUi(); return; }
-  const r = await Bio.confirm();                 // prove it works before turning the lock on
-  if(!r.success){ if(!r.cancelled) showPopupNotif('❌','Fingerprint', r.message || 'Could not check your fingerprint.'); return; }
-  try{ localStorage.setItem(BIO_LOCK_KEY,'1'); }catch(e){}
-  _bioUnlocked = true;
-  showPopupNotif('✅','App lock on','Ememart will ask for your fingerprint when you open it.');
-  refreshBioUi();
-}
 document.addEventListener('visibilitychange', function(){
-  if(document.hidden){ _bioHiddenAt = _bioLockBusy ? 0 : Date.now(); return; }
-  if(_bioHiddenAt && Date.now() - _bioHiddenAt > bioDelay() && !_bioLockBusy){ _bioUnlocked = false; bioLockCheck(); }
+  if(document.hidden){ _bioHiddenAt = (_bioLockBusy || _bioSuspend) ? 0 : Date.now(); return; }
+  if(_bioHiddenAt && Date.now() - _bioHiddenAt > bioDelay() && !_bioLockBusy && !_bioSuspend){ _bioUnlocked = false; bioLockCheck(); }
   _bioHiddenAt = 0;
 });
 window.addEventListener('pageshow', function(){ setTimeout(bioLockCheck, 100); });
@@ -14572,10 +14549,11 @@ async function syncPushRow(){
   if(typeof window.pushState!=='function'){ st.textContent='Available after you sign in'; b.classList.add('hidden'); return; }
   const s=await window.pushState();
   b.classList.remove('hidden'); b.disabled=false;
-  if(s==='on'){ st.textContent='On for this device'; b.textContent='Turn off'; }
+  b.setAttribute('aria-checked', s==='on' ? 'true' : 'false');
+  if(s==='on'){ st.textContent='On for this device'; }
   else if(s==='blocked'){ st.textContent='Blocked in your browser settings. Allow notifications for this site to turn on.'; b.classList.add('hidden'); }
   else if(s==='unsupported'){ st.textContent='This browser does not support push. On iPhone, add Ememart to your Home Screen first.'; b.classList.add('hidden'); }
-  else { st.textContent='Off on this device. Turn on to get order and payment alerts.'; b.textContent='Turn on'; }
+  else { st.textContent='Off on this device. Turn on to get order and payment alerts.'; }
 }
 async function togglePushSetting(){
   const b=el('acc-push-btn'); if(b) b.disabled=true;
@@ -18802,6 +18780,20 @@ function verifyPinPress(digit){
 <div id="pin-setup-banner-anchor" class="hidden"></div>
 
 
+<style id="sw-style">
+.sw{position:relative;display:inline-block;flex:0 0 auto;width:52px;height:32px;border-radius:999px;border:2px solid #d1d5db;background:#e5e7eb;padding:0;cursor:pointer;transition:background .18s,border-color .18s;vertical-align:middle}
+.sw>span,.sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s}
+.sw>span{display:block}.sw:has(>span)::after{display:none}
+.sw[aria-checked="true"]{background:#00b574;border-color:#00b574}
+.sw[aria-checked="true"]>span,.sw[aria-checked="true"]::after{transform:translateX(20px)}
+.sw:disabled,.sw[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.sw:focus-visible{outline:2px solid #00b574;outline-offset:2px}
+/* the older on/off switches in the app look the same */
+input.sr-only.peer+div{width:52px!important;height:32px!important;border-radius:999px!important;background:#e5e7eb!important;border:2px solid #d1d5db!important;box-sizing:border-box!important;position:relative!important;transition:background .18s,border-color .18s!important}
+input.sr-only.peer+div::after{content:""!important;position:absolute!important;top:2px!important;left:2px!important;width:24px!important;height:24px!important;border-radius:50%!important;background:#fff!important;box-shadow:0 1px 3px rgba(0,0,0,.25)!important;transform:none!important;transition:transform .18s!important}
+input.sr-only.peer:checked+div{background:#00b574!important;border-color:#00b574!important}
+input.sr-only.peer:checked+div::after{transform:translateX(20px)!important}
+</style>
 <style>
 .acc-head{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:#f9fafb;font-weight:900;font-size:13px;cursor:pointer;padding:2px 0}
 .acc-head .acc-chev{margin-left:auto;color:#9ca3af;font-size:22px;line-height:1}
