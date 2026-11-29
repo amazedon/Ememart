@@ -21,6 +21,17 @@
       '<input id="order-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4-digit PIN" ' +
       'class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white">';
     btn.parentNode.insertBefore(w, btn);
+    if (window.Bio && window.Bio.enabled()) {
+      var bb = document.createElement('button'); bb.type = 'button'; bb.id = 'order-bio-btn';
+      bb.className = 'w-full mb-2 flex items-center justify-center gap-2 border border-gray-700 rounded-xl py-2 text-xs font-black text-white';
+      bb.innerHTML = window.BIO_ICON + '<span>Pay with fingerprint</span>';
+      bb.onclick = async function () {
+        var r = await window.Bio.confirm();
+        if (!r.success) { if (!r.cancelled) toast('❌', 'Fingerprint', r.message || 'Use your PIN instead.'); return; }
+        window._bioPayload = r.bio; window.confirmPlaceOrder();
+      };
+      btn.parentNode.insertBefore(bb, btn);
+    }
   }
 
   // ---- 2. orders from the server  ->  the order lists the app already draws -------------------
@@ -130,11 +141,12 @@
     if (!address) { toast('⚠️', 'Address Required', 'Please enter your delivery address.'); E('order-address').classList.add('error'); return; }
     E('order-address').classList.remove('error');
     var pin = (E('order-pin') || {}).value || '';
-    if (!/^\d{4}$/.test(pin)) { toast('⚠️', 'PIN Required', 'Enter your 4-digit transaction PIN.'); return; }
+    var bioP = window._bioPayload; window._bioPayload = null;
+    if (!bioP && !/^\d{4}$/.test(pin)) { toast('⚠️', 'PIN Required', 'Enter your 4-digit PIN or use your fingerprint.'); return; }
     var btn = E('place-order-btn'); var label = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Placing order...'; }
     var r = await api('POST', '/orders', {
-      post_id: post.id, quantity: _activeOrderQty, pin: pin, delivery_fee_kobo: Math.round((window.postDeliveryFee ? window.postDeliveryFee(post) : 200) * 100),
+      post_id: post.id, quantity: _activeOrderQty, pin: bioP ? undefined : pin, bio: bioP || undefined, delivery_fee_kobo: Math.round((window.postDeliveryFee ? window.postDeliveryFee(post) : 200) * 100),
       address: address, note: E('order-note').value.trim() || undefined,
     });
     if (btn) { btn.disabled = false; btn.textContent = label; }
@@ -294,10 +306,13 @@
         return rb.success ? { success: true, banks: rb.banks || [] } : { success: false, message: rb.message || 'Could not load banks' };
       }
       if (action === 'withdraw') {
-        var r = await api('POST', '/wallet/withdraw', {
+        var r0 = {
           amount_kobo: Math.round(Number(data.amount) * 100), bank_code: data.bank_code,
-          account_number: data.account_no, pin: (E('withdraw-pin') || {}).value || '',
-        });
+          account_number: data.account_no,
+        };
+        if (window._bioPayload) { r0.bio = window._bioPayload; } else { r0.pin = (E('withdraw-pin') || {}).value || ''; }
+        window._bioPayload = null;
+        var r = await api('POST', '/wallet/withdraw', r0);
         if (r.success) {
           await loadWallet();
           return { success: true, new_balance: String(me() ? me().balance : 0), message: r.status === 'success' ? 'Money sent to your bank.' : 'Transfer is being processed.' };
@@ -362,11 +377,16 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden && me()) { loadOrders(); loadWallet(); } });
 
   // ---- 9. boosts and vendor plans: paid from the real wallet ---------------------------------
+  // returns {pin} or {bio} (or null if cancelled). Tries the fingerprint first when it is turned on.
   async function askPin(title) {
+    if (window.Bio && window.Bio.enabled()) {
+      var r = await window.Bio.confirm();
+      if (r.success) return { bio: r.bio };
+    }
     var v = await uiPrompt(title + '\nEnter your 4-digit transaction PIN', { type: 'password', numeric: true, maxLength: 4, ok: 'Confirm' });
     if (v == null) return null;
     if (!/^\d{4}$/.test(v)) { toast('⚠️', 'PIN Required', 'Enter exactly 4 digits.'); return null; }
-    return v;
+    return { pin: v };
   }
   async function refreshMe() {
     try { var s = await window.buildSession(); if (s) { state.session = Object.assign(state.session || {}, s); try { saveState(); } catch (e) {} syncAccountDisplay(); } } catch (e) {}
@@ -374,7 +394,7 @@
   window.confirmBoost = async function () {
     if (!_boostPostId || !_boostHours) { toast('⚠️', 'Select Plan', 'Please select a boost duration first.'); return; }
     var pin = await askPin('Boost for ' + _boostHours + ' hours'); if (!pin) return;
-    var r = await api('POST', '/boosts', { post_id: _boostPostId, hours: _boostHours, pin: pin });
+    var r = await api('POST', '/boosts', Object.assign({ post_id: _boostPostId, hours: _boostHours }, pin));
     if (!r || r.success === false || r.error) { toast('❌', 'Boost failed', (r && (r.message || r.error)) || 'Try again.'); return; }
     E('boost-modal').classList.add('hidden');
     _boostPostId = null; _boostHours = 0; _boostFee = 0;
@@ -382,8 +402,8 @@
     if (B.reloadPosts) B.reloadPosts(); loadWallet(); refreshMe();
   };
   window.confirmVendorTierUpgrade = async function (tierKey) {
-    var pin = tierKey === 'free' ? '' : await askPin('Switch to the ' + tierKey + ' plan'); if (tierKey !== 'free' && !pin) return;
-    var r = await api('POST', '/tier', { tier: tierKey, pin: pin || '0000' });
+    var pin = tierKey === 'free' ? { pin: '0000' } : await askPin('Switch to the ' + tierKey + ' plan'); if (!pin) return;
+    var r = await api('POST', '/tier', Object.assign({ tier: tierKey }, pin));
     if (!r || r.success === false || r.error) { toast('❌', 'Plan not changed', (r && (r.message || r.error)) || 'Try again.'); return; }
     E('vendor-tier-modal').classList.add('hidden');
     toast('✅', 'Plan updated', 'You are now on the ' + tierKey + ' plan.');
