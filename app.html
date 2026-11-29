@@ -6420,10 +6420,10 @@ async function refreshBioUi(){
   if(wb) wb.style.display = (on && ready) ? 'flex' : 'none';
   const row = document.getElementById('acc-bio-row');
   if(row){
-    row.style.display = (ready && state.session) ? 'flex' : 'none';
+    row.style.display = state.session ? 'flex' : 'none';
     const b = document.getElementById('acc-bio-btn'), st = document.getElementById('acc-bio-status');
-    if(b) b.textContent = on ? 'Turn off' : 'Turn on';
-    if(st) st.textContent = on ? 'On for this phone. PIN and password still work.' : 'Sign in and confirm payments with your fingerprint';
+    if(b){ b.textContent = on ? 'Turn off' : 'Turn on'; b.disabled = !ready && !on; b.style.opacity = (!ready && !on) ? '.4' : ''; }
+    if(st) st.textContent = (!ready && !on) ? 'Not available here. Set a fingerprint or screen lock on your phone, and open Ememart in Chrome or the app.' : on ? 'On for this phone. PIN and password still work.' : 'Sign in and confirm payments with your fingerprint';
   }
 }
 async function handleBioLogin(){
