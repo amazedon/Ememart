@@ -5093,6 +5093,13 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         </div>
         <button id="acc-bio-btn" onclick="toggleBioSetting()" class="btn-sm-outline text-[9px] whitespace-nowrap">Turn on</button>
       </div>
+      <div id="acc-biolock-row" style="display:none" class="flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3">
+        <div>
+          <div class="text-xs font-bold text-white">Lock app with fingerprint</div>
+          <div id="acc-biolock-status" class="text-[9px] text-gray-500 mt-0.5">Ask for your fingerprint every time you open Ememart</div>
+        </div>
+        <button id="acc-biolock-btn" onclick="toggleBioLock()" class="btn-sm-outline text-[9px] whitespace-nowrap">Turn on</button>
+      </div>
       <div class="flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3">
         <div>
           <div class="text-xs font-bold text-white">Push notifications</div>
@@ -6418,6 +6425,13 @@ async function refreshBioUi(){
   if(lb) lb.style.display = (on && ready && authMode==='signin') ? 'flex' : 'none';
   const wb = document.getElementById('withdraw-bio-btn');
   if(wb) wb.style.display = (on && ready) ? 'flex' : 'none';
+  const lrow = document.getElementById('acc-biolock-row');
+  if(lrow){
+    const lon = bioLockOn();
+    lrow.style.display = (state.session && on && ready) ? 'flex' : 'none';
+    const lb2 = document.getElementById('acc-biolock-btn'); if(lb2) lb2.textContent = lon ? 'Turn off' : 'Turn on';
+    const ls = document.getElementById('acc-biolock-status'); if(ls) ls.textContent = lon ? 'On. Ememart asks for your fingerprint when you open it.' : 'Ask for your fingerprint every time you open Ememart';
+  }
   const row = document.getElementById('acc-bio-row');
   if(row){
     row.style.display = state.session ? 'flex' : 'none';
@@ -6451,6 +6465,7 @@ async function toggleBioSetting(){
   if(pin == null) return;
   if(!/^\d{4,6}$/.test(pin)){ showPopupNotif('⚠️','PIN Required','Enter your 4 to 6 digit PIN.'); return; }
   const r = on ? await Bio.remove(pin) : await Bio.enroll(pin);
+  if(on && r.success){ try{ localStorage.removeItem(BIO_LOCK_KEY); }catch(e){} }
   if(r.success) showPopupNotif('✅', on ? 'Fingerprint off' : 'Fingerprint on', on ? 'You will use your PIN and password.' : 'You can now sign in and confirm payments with your fingerprint.');
   else if(!r.cancelled) showPopupNotif('❌','Fingerprint', r.message || 'Could not change fingerprint.');
   refreshBioUi();
@@ -6461,8 +6476,73 @@ async function withdrawWithBio(){
   window._bioPayload = r.bio;
   try { await processWithdrawal(); } finally { window._bioPayload = null; }
 }
-window.addEventListener('load', function(){ setTimeout(refreshBioUi, 600); });
+
+/* ---- app lock ---- */
+const BIO_LOCK_KEY = 'ememart_bio_lock';
+const BIO_RELOCK_MS = 2 * 60 * 1000;      // lock again after 2 minutes away
+let _bioUnlocked = false, _bioHiddenAt = 0, _bioLockBusy = false;
+function bioLockOn(){ try{ return localStorage.getItem(BIO_LOCK_KEY)==='1'; }catch(e){ return false; } }
+function bioLockWanted(){
+  let signedIn = !!state.session; try{ if(!signedIn) signedIn = !!localStorage.getItem('ememart_user'); }catch(e){}
+  return bioLockOn() && signedIn && window.Bio && Bio.enabled();
+}
+function bioLockEl(){
+  let n = document.getElementById('bio-lock');
+  if(n) return n;
+  n = document.createElement('div'); n.id = 'bio-lock';
+  n.className = 'bg-gray-950 text-white';
+  n.style.cssText = 'position:fixed;inset:0;z-index:99999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center';
+  n.innerHTML = '<div style="width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #10b981;color:#10b981" id="bio-lock-ic"></div>'
+    + '<div style="font-size:20px;font-weight:900">Ememart is locked</div>'
+    + '<div id="bio-lock-msg" class="text-gray-400" style="font-size:13px;max-width:280px">Use your fingerprint to open the app.</div>'
+    + '<button type="button" id="bio-lock-go" class="btn-primary" style="max-width:300px;width:100%" onclick="bioUnlock()">Unlock with fingerprint</button>'
+    + '<button type="button" class="text-gray-400" style="font-size:12px;font-weight:800;background:none;border:0;padding:8px" onclick="bioLockSignOut()">Sign out and use password</button>';
+  document.body.appendChild(n);
+  const ic = n.querySelector('#bio-lock-ic'); if(ic && window.BIO_ICON) ic.innerHTML = window.BIO_ICON.replace('width="18" height="18"','width="34" height="34"');
+  return n;
+}
+function bioLockShow(){
+  const n = bioLockEl(); n.style.display = 'flex'; document.body.style.overflow = 'hidden';
+  setTimeout(bioUnlock, 250);
+}
+function bioLockHide(){
+  const n = document.getElementById('bio-lock'); if(n) n.style.display = 'none';
+  document.body.style.overflow = ''; _bioUnlocked = true;
+}
+async function bioUnlock(){
+  if(_bioLockBusy) return; _bioLockBusy = true;
+  const msg = document.getElementById('bio-lock-msg');
+  try{
+    const r = await Bio.confirm();
+    if(r.success){ bioLockHide(); return; }
+    if(msg) msg.textContent = r.cancelled ? 'Fingerprint cancelled. Tap the button to try again.' : (r.message || 'Fingerprint did not work.');
+    if(!Bio.enabled()){ bioLockHide(); }   // the server says fingerprint is no longer on for this account
+  } finally { _bioLockBusy = false; }
+}
+async function bioLockSignOut(){
+  try{ localStorage.removeItem(BIO_LOCK_KEY); }catch(e){}
+  bioLockHide();
+  await handleSignOut();
+}
+function bioLockCheck(){ if(!_bioUnlocked && bioLockWanted()) bioLockShow(); }
+async function toggleBioLock(){
+  if(!window.Bio || !Bio.enabled()) return;
+  if(bioLockOn()){ try{ localStorage.removeItem(BIO_LOCK_KEY); }catch(e){} showPopupNotif('✅','App lock off','Ememart will open without asking for your fingerprint.'); refreshBioUi(); return; }
+  const r = await Bio.confirm();                 // prove it works before turning the lock on
+  if(!r.success){ if(!r.cancelled) showPopupNotif('❌','Fingerprint', r.message || 'Could not check your fingerprint.'); return; }
+  try{ localStorage.setItem(BIO_LOCK_KEY,'1'); }catch(e){}
+  _bioUnlocked = true;
+  showPopupNotif('✅','App lock on','Ememart will ask for your fingerprint when you open it.');
+  refreshBioUi();
+}
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden){ _bioHiddenAt = Date.now(); return; }
+  if(_bioHiddenAt && Date.now() - _bioHiddenAt > BIO_RELOCK_MS){ _bioUnlocked = false; bioLockCheck(); }
+});
+window.addEventListener('pageshow', function(){ setTimeout(bioLockCheck, 100); });
+window.addEventListener('load', function(){ setTimeout(refreshBioUi, 600); setTimeout(bioLockCheck, 200); });
 document.addEventListener('click', function(){ setTimeout(refreshBioUi, 300); }, true);
+setInterval(function(){ try{ refreshBioUi(); }catch(e){} }, 1500);
 
 async function handleAuth(e) {
   e.preventDefault();
@@ -6605,6 +6685,7 @@ async function handleSignOut(){
   try { await apiPost('auth.php','logout',{}); } catch(e){}
   state.session = null;
   localStorage.removeItem('ememart_user');
+  setTimeout(function(){ try{ refreshBioUi(); }catch(e){} }, 400);
   const sbSignout = el('session-balance');
   if(sbSignout) sbSignout.textContent = '₦0.00';
   el('balance-logged-in')?.classList.add('hidden');
