@@ -21,7 +21,7 @@
       '<input id="order-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4-digit PIN" ' +
       'class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-sm text-white">';
     btn.parentNode.insertBefore(w, btn);
-    if (window.Bio && window.Bio.enabled()) {
+    if (window.bioPayOn && window.bioPayOn()) {
       var bb = document.createElement('button'); bb.type = 'button'; bb.id = 'order-bio-btn';
       bb.className = 'w-full mb-2 flex items-center justify-center gap-2 border border-gray-700 rounded-xl py-2 text-xs font-black text-white';
       bb.innerHTML = window.BIO_ICON + '<span>Pay with fingerprint</span>';
@@ -379,7 +379,7 @@
   // ---- 9. boosts and vendor plans: paid from the real wallet ---------------------------------
   // returns {pin} or {bio} (or null if cancelled). Tries the fingerprint first when it is turned on.
   async function askPin(title) {
-    if (window.Bio && window.Bio.enabled()) {
+    if (window.bioPayOn && window.bioPayOn()) {
       var r = await window.Bio.confirm();
       if (r.success) return { bio: r.bio };
     }
