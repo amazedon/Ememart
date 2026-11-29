@@ -5073,11 +5073,18 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       <a href="privacy.html#s10" target="_blank" rel="noopener" class="flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3 text-xs font-bold text-red-400 no-underline">Delete my account <span class="text-gray-500">›</span></a>
     </div>
 
-    <!-- Security / Transaction PIN -->
-    <div data-acc="🔒|Security" style="order:9" class="bg-gray-900 border border-gray-800 rounded-2xl p-4 flex flex-col gap-3">
+    <!-- Payment settings -->
+    <div data-acc="💳|Payment settings" style="order:8" class="bg-gray-900 border border-gray-800 rounded-2xl p-4 flex flex-col gap-3">
       <div class="flex items-center gap-2 mb-1">
-        <span class="text-lg">🔒</span>
-        <div class="text-sm font-black text-white">Security</div>
+        <span class="text-lg">💳</span>
+        <div class="text-sm font-black text-white">Payment settings</div>
+      </div>
+      <div id="acc-biopay-row" class="flex items-center justify-between gap-3 bg-gray-950 border border-gray-800 rounded-xl p-3">
+        <div>
+          <div class="text-xs font-bold text-white">Pay with fingerprint</div>
+          <div id="acc-biopay-status" class="text-[9px] text-gray-500 mt-0.5">Confirm withdrawals and payments with your fingerprint</div>
+        </div>
+        <button type="button" id="acc-biopay-sw" class="sw" role="switch" aria-checked="false" aria-label="Pay with fingerprint" onclick="toggleBioPref('pay')"><span></span></button>
       </div>
       <div class="flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3">
         <div>
@@ -5086,26 +5093,28 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         </div>
         <div class="flex gap-1.5"><button id="acc-pin-reset-btn" onclick="openResetPinFlow()" class="btn-sm-outline text-[9px] whitespace-nowrap hidden">Reset</button><button id="acc-pin-btn" onclick="openChangePinFlow()" class="btn-sm-outline text-[9px] whitespace-nowrap">Set PIN</button></div>
       </div>
+    </div>
+
+    <!-- Security -->
+    <div data-acc="🔒|Security" style="order:9" class="bg-gray-900 border border-gray-800 rounded-2xl p-4 flex flex-col gap-3">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="text-lg">🔒</span>
+        <div class="text-sm font-black text-white">Security</div>
+      </div>
       <div id="acc-bio-row" style="display:none" class="flex items-center justify-between gap-3 bg-gray-950 border border-gray-800 rounded-xl p-3">
         <div>
           <div class="text-xs font-bold text-white">Fingerprint</div>
-          <div id="acc-bio-status" class="text-[9px] text-gray-500 mt-0.5">Sign in, confirm payments and lock the app with your fingerprint</div>
+          <div id="acc-bio-status" class="text-[9px] text-gray-500 mt-0.5">Sign in and lock the app with your fingerprint</div>
         </div>
-        <button type="button" id="acc-bio-sw" class="sw" role="switch" aria-checked="false" aria-label="Fingerprint" onclick="toggleBioSetting()"><span></span></button>
+        <button type="button" id="acc-bio-sw" class="sw" role="switch" aria-checked="false" aria-label="Fingerprint" onclick="toggleBioPref('login')"><span></span></button>
       </div>
-      <div id="acc-biolock-time-row" style="display:none" class="flex items-center justify-between gap-3 bg-gray-950 border border-gray-800 rounded-xl p-3">
+      <button type="button" id="acc-biolock-time-row" onclick="openAutoLockSheet()" style="display:none;text-align:left;width:100%" class="flex items-center justify-between gap-3 bg-gray-950 border border-gray-800 rounded-xl p-3">
         <div>
           <div class="text-xs font-bold text-white">Auto-lock</div>
           <div class="text-[9px] text-gray-500 mt-0.5">Lock after you have been away for</div>
         </div>
-        <select id="acc-biolock-time" onchange="setBioLockDelay(this.value)" class="inp text-xs" style="width:auto;min-width:130px">
-          <option value="2000">Immediately</option>
-          <option value="60000">1 minute</option>
-          <option value="300000">5 minutes</option>
-          <option value="900000">15 minutes</option>
-          <option value="1800000">30 minutes</option>
-        </select>
-      </div>
+        <div class="flex items-center gap-2"><span id="acc-biolock-val" class="text-xs font-black" style="color:#00b574">Immediately</span><span class="text-gray-500" style="font-size:20px;line-height:1">&rsaquo;</span></div>
+      </button>
       <div class="flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3">
         <div>
           <div class="text-xs font-bold text-white">Push notifications</div>
@@ -6423,23 +6432,35 @@ function logout(){ handleSignOut(); }
 // ============================================================
 /* ---- fingerprint ---- */
 function bioFill(){ document.querySelectorAll('.bio-ic').forEach(function(n){ if(!n.innerHTML && window.BIO_ICON) n.innerHTML = window.BIO_ICON; }); }
+function bioPref(k){
+  if(!(window.Bio && Bio.enabled())) return false;
+  try{ return localStorage.getItem('ememart_bio_'+k) !== '0'; }catch(e){ return true; }
+}
+function setBioPref(k,v){ try{ localStorage.setItem('ememart_bio_'+k, v ? '1' : '0'); }catch(e){} }
+window.bioPayOn = function(){ return bioPref('pay'); };
+const BIO_DELAY_LABELS = {2000:'Immediately',60000:'1 minute',300000:'5 minutes',900000:'15 minutes',1800000:'30 minutes'};
 async function refreshBioUi(){
   bioFill();
-  const on = !!(window.Bio && Bio.enabled());
+  const enrolled = !!(window.Bio && Bio.enabled());
+  const loginOn = bioPref('login'), payOn = bioPref('pay');
   const ready = !!(window.Bio && await Bio.platformReady());
   const lb = document.getElementById('bio-login-btn');
-  if(lb) lb.style.display = (on && ready && authMode==='signin') ? 'flex' : 'none';
+  if(lb) lb.style.display = (loginOn && ready && authMode==='signin') ? 'flex' : 'none';
   const wb = document.getElementById('withdraw-bio-btn');
-  if(wb) wb.style.display = (on && ready) ? 'flex' : 'none';
+  if(wb) wb.style.display = (payOn && ready) ? 'flex' : 'none';
+  const why = function(){ return !window.Bio ? 'Update needed. Close the app and open it again.' : !Bio.supported() ? 'This browser cannot use fingerprint. Open Ememart in Chrome.' : 'Your phone says no fingerprint or screen lock is set up for websites. Check Android settings.'; };
   const row = document.getElementById('acc-bio-row');
   if(row){
     row.style.display = state.session ? 'flex' : 'none';
     const sw = document.getElementById('acc-bio-sw'), st = document.getElementById('acc-bio-status');
-    if(sw){ sw.setAttribute('aria-checked', on ? 'true' : 'false'); sw.disabled = !ready && !on; }
-    if(st) st.textContent = (!ready && !on) ? (!window.Bio ? 'Update needed. Close the app and open it again.' : !Bio.supported() ? 'This browser cannot use fingerprint. Open Ememart in Chrome.' : 'Your phone says no fingerprint or screen lock is set up for websites. Check Android settings.') : on ? 'On. Sign in, payments and the app lock use your fingerprint. PIN and password still work.' : 'Sign in, confirm payments and lock the app with your fingerprint';
+    if(sw){ sw.setAttribute('aria-checked', loginOn ? 'true' : 'false'); sw.disabled = !ready && !loginOn; }
+    if(st) st.textContent = (!ready && !loginOn) ? why() : loginOn ? 'On. Sign in and the app lock use your fingerprint. Password still works.' : 'Sign in and lock the app with your fingerprint';
   }
-  const tr = document.getElementById('acc-biolock-time-row'); if(tr) tr.style.display = (state.session && on && ready) ? 'flex' : 'none';
-  const sel = document.getElementById('acc-biolock-time'); if(sel && document.activeElement!==sel) sel.value = String(bioDelay());
+  const psw = document.getElementById('acc-biopay-sw'), pst = document.getElementById('acc-biopay-status');
+  if(psw){ psw.setAttribute('aria-checked', payOn ? 'true' : 'false'); psw.disabled = !ready && !payOn; }
+  if(pst) pst.textContent = (!ready && !payOn) ? why() : payOn ? 'On. Withdrawals and payments ask for your fingerprint. PIN still works.' : 'Confirm withdrawals and payments with your fingerprint';
+  const tr = document.getElementById('acc-biolock-time-row'); if(tr) tr.style.display = (state.session && loginOn && ready) ? 'flex' : 'none';
+  const tv = document.getElementById('acc-biolock-val'); if(tv) tv.textContent = BIO_DELAY_LABELS[bioDelay()] || 'Immediately';
 }
 async function handleBioLogin(){
   const btn = document.getElementById('bio-login-btn');
@@ -6458,20 +6479,49 @@ async function handleBioLogin(){
     }
   } finally { if(btn) btn.disabled = false; refreshBioUi(); }
 }
-async function toggleBioSetting(){
-  if(!window.Bio) return;
-  if(!isPinSet()){ showPopupNotif('⚠️','Set a PIN first','Create your transaction PIN, then turn on fingerprint.'); return; }
-  const on = Bio.enabled();
-  const pin = await uiPrompt(on ? 'Enter your PIN to turn fingerprint off' : 'Enter your PIN to turn fingerprint on', {type:'password',numeric:true,maxLength:6,ok:'Continue'});
-  if(pin == null) return;
-  if(!/^\d{4,6}$/.test(pin)){ showPopupNotif('⚠️','PIN Required','Enter your 4 to 6 digit PIN.'); return; }
+async function bioEnrollFlow(){
+  if(!isPinSet()){ showPopupNotif('⚠️','Set a PIN first','Create your transaction PIN, then turn on fingerprint.'); return false; }
+  const pin = await uiPrompt('Enter your PIN to set up fingerprint', {type:'password',numeric:true,maxLength:6,ok:'Continue'});
+  if(pin == null) return false;
+  if(!/^\d{4,6}$/.test(pin)){ showPopupNotif('⚠️','PIN Required','Enter your 4 to 6 digit PIN.'); return false; }
   _bioSuspend = true;
-  let r; try{ r = on ? await Bio.remove(pin) : await Bio.enroll(pin); } finally { setTimeout(function(){ _bioSuspend = false; }, 1500); }
-  if(r.success) _bioUnlocked = true;
-  if(!on && r.success){ _bioUnlocked = true; }
-  if(r.success) showPopupNotif('✅', on ? 'Fingerprint off' : 'Fingerprint on', on ? 'You will use your PIN and password.' : 'You can now sign in and confirm payments with your fingerprint.');
-  else if(!r.cancelled) showPopupNotif('❌','Fingerprint', r.message || 'Could not change fingerprint.');
+  let r; try{ r = await Bio.enroll(pin); } finally { setTimeout(function(){ _bioSuspend = false; }, 1500); }
+  if(r.success){ _bioUnlocked = true; return true; }
+  if(!r.cancelled) showPopupNotif('❌','Fingerprint', r.message || 'Could not set up fingerprint.');
+  return false;
+}
+async function toggleBioPref(kind){
+  if(!window.Bio) return;
+  const other = kind==='login' ? 'pay' : 'login';
+  if(bioPref(kind)){
+    setBioPref(kind,false);
+    showPopupNotif('✅', kind==='login' ? 'Sign-in fingerprint off' : 'Pay with fingerprint off', 'You will use your ' + (kind==='login' ? 'password.' : 'PIN.'));
+  } else {
+    if(!Bio.enabled()){
+      let had = null; try{ had = localStorage.getItem('ememart_bio_'+other); }catch(e){}
+      if(!(await bioEnrollFlow())){ refreshBioUi(); return; }
+      if(had === null) setBioPref(other,false);          // only the switch you tapped turns on
+    }
+    setBioPref(kind,true);
+    showPopupNotif('✅', kind==='login' ? 'Sign-in fingerprint on' : 'Pay with fingerprint on', kind==='login' ? 'You can sign in and lock the app with your fingerprint.' : 'Withdrawals and payments will ask for your fingerprint.');
+  }
   refreshBioUi();
+}
+function openAutoLockSheet(){
+  if(document.getElementById('autolock-sheet')) return;
+  const cur = bioDelay();
+  const o = document.createElement('div'); o.id = 'autolock-sheet';
+  o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end';
+  o.onclick = function(e){ if(e.target===o) o.remove(); };
+  let h = '<div class="bg-gray-900 text-white" style="width:100%;border-radius:20px 20px 0 0;padding:18px 16px 28px"><div style="font-weight:900;font-size:15px;margin-bottom:4px">Auto-lock</div><div class="text-gray-400" style="font-size:12px;margin-bottom:10px">Lock Ememart after you have been away for</div>';
+  Object.keys(BIO_DELAY_LABELS).forEach(function(k){
+    const sel = String(cur)===k;
+    h += '<button type="button" data-ms="'+k+'" class="border border-gray-800 rounded-xl" style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;margin-top:8px;font-weight:800;font-size:13px;text-align:left;'+(sel?'border-color:#00b574;color:#00b574;':'')+'"><span>'+BIO_DELAY_LABELS[k]+'</span><span>'+(sel?'&#10003;':'')+'</span></button>';
+  });
+  h += '</div>';
+  o.innerHTML = h;
+  o.querySelectorAll('button[data-ms]').forEach(function(b){ b.onclick = function(){ setBioLockDelay(b.dataset.ms); o.remove(); refreshBioUi(); }; });
+  document.body.appendChild(o);
 }
 async function withdrawWithBio(){
   const r = await Bio.confirm();
@@ -6486,10 +6536,10 @@ const BIO_DELAY_KEY = 'ememart_bio_lock_ms';
 function bioDelay(){ try{ const v = parseInt(localStorage.getItem(BIO_DELAY_KEY),10); return v>=2000 ? v : 2000; }catch(e){ return 2000; } }   // 2 seconds minimum, so the fingerprint sheet itself does not count
 function setBioLockDelay(v){ try{ localStorage.setItem(BIO_DELAY_KEY, String(parseInt(v,10)||2000)); }catch(e){} }
 let _bioUnlocked = false, _bioHiddenAt = 0, _bioLockBusy = false, _bioSuspend = false;
-function bioLockOn(){ return !!(window.Bio && Bio.enabled()); }   // the lock follows the Fingerprint switch
+function bioLockOn(){ return bioPref('login'); }   // the lock follows the Fingerprint (sign-in) switch
 function bioLockWanted(){
   let signedIn = !!state.session; try{ if(!signedIn) signedIn = !!localStorage.getItem('ememart_user'); }catch(e){}
-  return bioLockOn() && signedIn && window.Bio && Bio.enabled();
+  return signedIn && bioLockOn();
 }
 function bioLockEl(){
   let n = document.getElementById('bio-lock');
@@ -15131,7 +15181,7 @@ function applyBalanceVisibility(){
     <div class="flex flex-col gap-1">
       <label class="label-sm">🔐 Transaction PIN</label>
       <input type="password" id="withdraw-pin" placeholder="••••" maxlength="4" class="inp text-center text-2xl tracking-widest">
-      <button type="button" id="withdraw-bio-btn" onclick="withdrawWithBio()" style="display:none" class="w-full items-center justify-center gap-2 border border-gray-700 rounded-xl py-2 text-xs font-black text-white mt-1"><span class="bio-ic"></span><span>Use fingerprint instead</span></button>
+      <button type="button" id="withdraw-bio-btn" onclick="withdrawWithBio()" style="display:none" class="w-full items-center justify-center gap-2 border border-gray-700 rounded-xl py-2 text-xs font-black text-white mt-1"><span class="bio-ic"></span><span>Pay with fingerprint</span></button>
     </div>
     <button id="withdraw-submit-btn" onclick="processWithdrawal()" class="btn-primary py-3">🏦 Withdraw Funds</button>
   </div>
@@ -19307,7 +19357,7 @@ function requirePin(action, callback){
 <script src="rules.js?v=20261116c"></script>
 <script src="backend.js?v=20261129a"></script>
 <script src="posts-live.js?v=20261122b"></script>
-<script src="orders-live.js?v=20261129a"></script>
+<script src="orders-live.js?v=20261129b"></script>
 <script src="partners-live.js?v=20261118a"></script>
 <script src="notifications-live.js?v=20261116d"></script>
 <script src="support.js?v=20261122a"></script>
