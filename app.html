@@ -6448,6 +6448,10 @@ async function refreshBioUi(){
   if(lb) lb.style.display = (loginOn && ready && authMode==='signin') ? 'flex' : 'none';
   const wb = document.getElementById('withdraw-bio-btn');
   if(wb) wb.style.display = (payOn && ready) ? 'flex' : 'none';
+  try{
+    if(lb && lb.offsetParent!==null && loginOn && ready) Bio.prefetch('login');
+    if(wb && wb.offsetParent!==null && payOn && ready) Bio.prefetch('confirm');
+  }catch(e){}
   const why = function(){ return !window.Bio ? 'Update needed. Close the app and open it again.' : !Bio.supported() ? 'This browser cannot use fingerprint. Open Ememart in Chrome.' : 'Your phone says no fingerprint or screen lock is set up for websites. Check Android settings.'; };
   const row = document.getElementById('acc-bio-row');
   if(row){
@@ -6568,7 +6572,8 @@ async function bioUnlock(){
   if(_bioLockBusy) return; _bioLockBusy = true;
   const msg = document.getElementById('bio-lock-msg');
   try{
-    const r = await Bio.confirm();
+    let r = await Bio.localUnlock();
+    if(!r) r = await Bio.confirm();          // first time on this phone: use the server check once
     if(r.success){ bioLockHide(); return; }
     if(msg) msg.textContent = r.cancelled ? 'Fingerprint cancelled. Tap the button to try again.' : (r.message || 'Fingerprint did not work.');
     if(!Bio.enabled()){ bioLockHide(); }   // the server says fingerprint is no longer on for this account
@@ -19355,9 +19360,9 @@ function requirePin(action, callback){
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="rules.js?v=20261116c"></script>
-<script src="backend.js?v=20261129a"></script>
+<script src="backend.js?v=20261129b"></script>
 <script src="posts-live.js?v=20261122b"></script>
-<script src="orders-live.js?v=20261129b"></script>
+<script src="orders-live.js?v=20261129c"></script>
 <script src="partners-live.js?v=20261118a"></script>
 <script src="notifications-live.js?v=20261116d"></script>
 <script src="support.js?v=20261122a"></script>
