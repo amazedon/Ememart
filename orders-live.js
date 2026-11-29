@@ -31,6 +31,7 @@
         window._bioPayload = r.bio; window.confirmPlaceOrder();
       };
       btn.parentNode.insertBefore(bb, btn);
+      try { window.Bio.prefetch('confirm'); } catch (e) {}
     }
   }
 
