@@ -18978,6 +18978,14 @@ input.sr-only.peer:checked+div::after{transform:translateX(16px)!important}
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',build); else build();
 })();
 </script>
+<script>
+(function(){
+  function wrap(n){ var f=window[n]; if(typeof f!=='function'||f._accWrapped) return;
+    var w=function(){ try{ var pg=document.getElementById('acc-page'); if(pg&&pg.classList.contains('open')&&window.closeAccPage) window.closeAccPage(true); }catch(e){} return f.apply(this,arguments); };
+    w._accWrapped=true; window[n]=w; }
+  window.addEventListener('load',function(){ setTimeout(function(){ wrap('showPanel'); wrap('navTo'); },1500); });
+})();
+</script>
 <script id="demo-posts">
 /* ===========================================================================
    SAMPLE POSTS  -  FOR LOOKING AT THE DESIGN ONLY
@@ -19441,7 +19449,7 @@ function requirePin(action, callback){
 <script src="rules.js?v=20261116c"></script>
 <script src="backend.js?v=20261129b"></script>
 <script src="posts-live.js?v=20261122b"></script>
-<script src="orders-live.js?v=20261130a"></script>
+<script src="orders-live.js?v=20261130b"></script>
 <script src="partners-live.js?v=20261118a"></script>
 <script src="notifications-live.js?v=20261130a"></script>
 <script src="support.js?v=20261122a"></script>
