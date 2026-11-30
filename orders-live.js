@@ -234,7 +234,7 @@
     if (o.rider_delivered_at) tl.push({ step: 'delivered', ts: new Date(o.rider_delivered_at).getTime(), note: '' });
     else if (o.delivered_at) tl.push({ step: 'delivered', ts: new Date(o.delivered_at).getTime(), note: '' });
     return {
-      orderId: o.id, currentStep: cur, timeline: tl, etaTime: cur === 'on_the_way' ? 'Arriving soon' : 'Updating live',
+      orderId: o.id, sellerId: o.seller_id, buyerId: o.buyer_id, riderId: o.rider_id, currentStep: cur, timeline: tl, etaTime: cur === 'on_the_way' ? 'Arriving soon' : 'Updating live',
       riderName: o.rider_id ? 'Your rider' : (o.seller_name || 'Partner'), riderRating: '', distanceKm: '',
       foodName: snap.title || 'Order', vendorName: o.seller_name || '', deliveryAddr: o.delivery_address || '', amount: (o.amount_kobo || 0) / 100
     };
