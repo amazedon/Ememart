@@ -5012,10 +5012,6 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
           <h3 id="acc-name" class="text-base font-black text-white">—</h3>
           <span id="acc-role-label" class="text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-900/40 px-2 py-0.5 rounded-md font-bold tracking-wider uppercase mono">user profile</span>
         </div>
-        <div class="flex flex-col gap-1.5 items-end">
-          <button onclick="openProfileModal()" class="text-xs font-bold text-emerald-400 border border-emerald-900/50 px-2.5 py-1 rounded-xl transition">Edit profile</button>
-          <button onclick="handleSignOut()" class="text-xs font-bold text-red-400 hover:text-red-300 border border-red-900/50 px-2.5 py-1 rounded-xl transition">Sign Out</button>
-        </div>
       </div>
 
       <div class="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-gray-800/60 pt-3 text-xs">
@@ -5436,12 +5432,14 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
     <!-- Profile Settings -->
     <div data-acc="⚙️|Settings" style="order:13" class="bg-gray-900 border border-gray-800 rounded-2xl p-4 flex flex-col gap-2">
       <div class="text-sm font-black text-white mb-1">⚙️ Settings</div>
+      <button type="button" onclick="openProfileModal()" class="w-full flex items-center justify-between bg-gray-950 border border-gray-800 rounded-xl p-3 text-xs font-bold text-white" style="text-align:left"><span>Edit profile</span><span class="text-gray-500" style="font-size:20px;line-height:1">&rsaquo;</span></button>
       <div class="grid grid-cols-2 gap-2">
         
         <button onclick="openSpendingLimitsModal()" class="bg-gray-800 border border-gray-700 rounded-xl py-2.5 flex flex-col items-center gap-1 text-[9px] font-black text-gray-300 uppercase tracking-wider hover:bg-gray-700 transition"><span class="text-lg">💸</span>Spend Limits</button>
         <button onclick="toggleDarkSchedule()" class="bg-gray-800 border border-gray-700 rounded-xl py-2.5 flex flex-col items-center gap-1 text-[9px] font-black text-gray-300 uppercase tracking-wider hover:bg-gray-700 transition"><span class="text-lg">🌙</span><span id="auto-dark-label">Auto Dark</span></button>
       </div>
-      <button onclick="openDeleteAccountModal()" class="mt-1 w-full border border-red-900/60 rounded-xl py-2.5 text-[10px] font-black uppercase tracking-wider text-red-400">Delete account</button>
+      <button type="button" onclick="handleSignOut()" class="mt-1 w-full border border-gray-700 rounded-xl py-2.5 text-[10px] font-black uppercase tracking-wider text-gray-200">Sign out</button>
+      <button onclick="openDeleteAccountModal()" class="w-full border border-red-900/60 rounded-xl py-2.5 text-[10px] font-black uppercase tracking-wider text-red-400">Delete account</button>
     </div>
 
     <!-- Safety & Support shortcut -->
@@ -5772,6 +5770,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         <button onclick="sendFAQ('How does escrow work?')" class="filter-pill text-[8px] py-1">🔐 How escrow works</button>
         <button onclick="sendFAQ('How do I get a refund?')" class="filter-pill text-[8px] py-1">💸 Get a refund</button>
         <button onclick="sendFAQ('How do I verify my identity (KYC)?')" class="filter-pill text-[8px] py-1">🪪 KYC process</button>
+        <button onclick="sendFAQ('How do I use my fingerprint?')" class="filter-pill text-[8px] py-1">👆 Use fingerprint</button>
         <button onclick="sendFAQ('How do I withdraw money?')" class="filter-pill text-[8px] py-1">🏦 Withdraw funds</button>
         <button onclick="sendFAQ('My order never arrived, what do I do?')" class="filter-pill text-[8px] py-1">📦 Order not arrived</button>
         <button onclick="sendFAQ('How do I become a vendor?')" class="filter-pill text-[8px] py-1">🏪 Become a vendor</button>
@@ -12378,6 +12377,7 @@ const FAQ_ANSWERS={
   'How do I verify my identity (KYC)?':'🪪 Go to Account → Get Verified. Individuals use their NIN, registered businesses use their CAC certificate. It is free and our team reviews it by hand in 24-48 hours. Verified accounts get a blue tick and higher wallet limits.',
   'How do I withdraw money?':'🏦 Go to Account → Finance Hub → Withdraw. Select your bank, enter account number and amount, confirm with your 4-digit transaction PIN.',
   'My order never arrived, what do I do?':'📦 Wait 2 hours from order time, then go to Safety → Disputes → Open Ticket and select "Order Never Arrived". You\'ll get a full refund.',
+  'How do I use my fingerprint?':'👆 Go to Account → Security and turn on Fingerprint to sign in and lock the app. Go to Account → Payment settings and turn on Pay with fingerprint to confirm withdrawals and payments. Your fingerprint stays on your phone. Ememart never sees it. Your PIN and password still work if the fingerprint does not.',
   'How do I become a vendor?':'🏪 Register and select "Food Vendor" as your role. Complete KYC verification, then go to the Post tab to create your first food listing. Free tier allows 5 active items.',
 };
 function sendSupportMessage(){
@@ -18836,18 +18836,19 @@ function verifyPinPress(digit){
 
 
 <style id="sw-style">
-.sw{position:relative;display:inline-block;flex:0 0 auto;width:52px;height:32px;border-radius:999px;border:2px solid #d1d5db;background:#e5e7eb;padding:0;cursor:pointer;transition:background .18s,border-color .18s;vertical-align:middle}
-.sw>span,.sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s}
+.sw{position:relative;display:inline-block;flex:0 0 auto;width:40px;height:24px;border-radius:999px;border:2px solid #d1d5db;background:#e5e7eb;padding:0;cursor:pointer;transition:background .18s,border-color .18s;vertical-align:middle;box-sizing:border-box}
+.sw>span,.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .18s}
 .sw>span{display:block}.sw:has(>span)::after{display:none}
 .sw[aria-checked="true"]{background:#00b574;border-color:#00b574}
-.sw[aria-checked="true"]>span,.sw[aria-checked="true"]::after{transform:translateX(20px)}
+.sw[aria-checked="true"]>span,.sw[aria-checked="true"]::after{transform:translateX(16px)}
 .sw:disabled,.sw[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 .sw:focus-visible{outline:2px solid #00b574;outline-offset:2px}
 /* the older on/off switches in the app look the same */
-input.sr-only.peer+div{width:52px!important;height:32px!important;border-radius:999px!important;background:#e5e7eb!important;border:2px solid #d1d5db!important;box-sizing:border-box!important;position:relative!important;transition:background .18s,border-color .18s!important}
-input.sr-only.peer+div::after{content:""!important;position:absolute!important;top:2px!important;left:2px!important;width:24px!important;height:24px!important;border-radius:50%!important;background:#fff!important;box-shadow:0 1px 3px rgba(0,0,0,.25)!important;transform:none!important;transition:transform .18s!important}
+label:has(>input.sr-only.peer),div:has(>input.sr-only.peer){flex:0 0 auto}
+input.sr-only.peer+div{display:block!important;flex:0 0 auto!important;width:40px!important;min-width:40px!important;height:24px!important;border-radius:999px!important;background:#e5e7eb!important;border:2px solid #d1d5db!important;box-sizing:border-box!important;position:relative!important;transition:background .18s,border-color .18s!important}
+input.sr-only.peer+div::after{content:""!important;position:absolute!important;top:2px!important;left:2px!important;width:16px!important;height:16px!important;border-radius:50%!important;background:#fff!important;box-shadow:0 1px 2px rgba(0,0,0,.3)!important;transform:none!important;transition:transform .18s!important}
 input.sr-only.peer:checked+div{background:#00b574!important;border-color:#00b574!important}
-input.sr-only.peer:checked+div::after{transform:translateX(20px)!important}
+input.sr-only.peer:checked+div::after{transform:translateX(16px)!important}
 </style>
 <style>
 .acc-head{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:#f9fafb;font-weight:900;font-size:13px;cursor:pointer;padding:2px 0}
