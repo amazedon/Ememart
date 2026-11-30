@@ -3757,7 +3757,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       <div class="mt-5 flex flex-col gap-2.5 w-full max-w-xs">
         <div class="flex items-center gap-3 bg-gray-900 border border-gray-800 rounded-2xl p-3 text-left">
           <span class="text-2xl flex-shrink-0">🍲</span>
-          <div><div class="text-xs font-black text-white">Order fresh food nearby</div><div class="text-[10px] text-gray-400 mt-0.5">Live food listings from vendors in your area</div></div>
+          <div><div class="text-xs font-black text-white">Order fresh food nearby</div><div class="text-[10px] text-gray-400 mt-0.5">Live food listings from stores in your area</div></div>
         </div>
         <div class="flex items-center gap-3 bg-gray-900 border border-gray-800 rounded-2xl p-3 text-left">
           <span class="text-2xl flex-shrink-0">🧰</span>
@@ -3765,7 +3765,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         </div>
         <div class="flex items-center gap-3 bg-gray-900 border border-gray-800 rounded-2xl p-3 text-left">
           <span class="text-2xl flex-shrink-0">🏍️</span>
-          <div><div class="text-xs font-black text-white">Fast dispatch riders</div><div class="text-[10px] text-gray-400 mt-0.5">Deliveries tracked live from vendor to your door</div></div>
+          <div><div class="text-xs font-black text-white">Fast dispatch riders</div><div class="text-[10px] text-gray-400 mt-0.5">Deliveries tracked live from store to your door</div></div>
         </div>
         <div class="flex items-center gap-3 bg-gray-900 border border-gray-800 rounded-2xl p-3 text-left">
           <span class="text-2xl flex-shrink-0">💰</span>
@@ -3791,7 +3791,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         <div class="ob-role-card" onclick="selectObRole('vendor',this)">
           <span class="text-2xl">🍲</span>
           <div class="flex-1">
-            <div class="text-xs font-black text-white">Food Vendor</div>
+            <div class="text-xs font-black text-white">Food Store</div>
             <div class="text-[10px] text-gray-400 mt-0.5">I sell food and want to receive orders nearby</div>
           </div>
           <span class="ob-role-check hidden text-emerald-400 font-black">✓</span>
@@ -3854,7 +3854,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
     <div class="onboard-slide" id="ob-slide-4">
       <div class="onboard-icon-wrap bg-gradient-to-br from-amber-900 to-gray-900 border border-amber-800">💰</div>
       <h2 class="text-2xl font-black text-white mt-3 leading-tight">Your Wallet<br><span class="text-amber-400">& Escrow</span></h2>
-      <p class="text-sm text-gray-400 mt-2 leading-relaxed max-w-xs">Fund your wallet once. Pay vendors and artisans safely through escrow, and withdraw to your bank any time.</p>
+      <p class="text-sm text-gray-400 mt-2 leading-relaxed max-w-xs">Fund your wallet once. Pay stores and artisans safely through escrow, and withdraw to your bank any time.</p>
       <div class="mt-5 grid grid-cols-3 gap-2 w-full max-w-xs">
         <div class="bg-gray-900 border border-gray-800 rounded-xl p-2.5 flex flex-col items-center gap-1.5">
           <span class="text-xl">💳</span><span class="text-[9px] font-black text-gray-400 uppercase text-center">Fund</span>
@@ -3897,7 +3897,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
           <div class="ml-3 w-0.5 h-3 bg-gray-700 my-0.5"></div>
           <div class="flex items-center gap-2 text-[10px]">
             <div class="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center text-[9px] font-black text-gray-900 flex-shrink-0">3</div>
-            <span class="text-gray-300">You confirm → vendor gets paid ✅</span>
+            <span class="text-gray-300">You confirm → store gets paid ✅</span>
           </div>
         </div>
         <!-- Buyer protection -->
@@ -3935,7 +3935,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         </div>
         <div class="flex items-center gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3">
           <span class="text-2xl w-9 text-center flex-shrink-0">💬</span>
-          <div><div class="text-xs font-black text-white">Messages</div><div class="text-[10px] text-gray-400">Chat directly with vendors, buyers & riders</div></div>
+          <div><div class="text-xs font-black text-white">Messages</div><div class="text-[10px] text-gray-400">Chat directly with stores, buyers & riders</div></div>
         </div>
         <div class="flex items-center gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3">
           <span class="text-2xl w-9 text-center flex-shrink-0">👤</span>
@@ -4247,7 +4247,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
 
   <div class="search-bar">
     <svg class="search-icon ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"/></svg>
-    <input type="text" id="global-search" placeholder="Search vendors, food, artisans..." oninput="handleSearch(this.value)" onfocus="showRecentSearches()" autocomplete="off">
+    <input type="text" id="global-search" placeholder="Search stores, food, artisans..." oninput="handleSearch(this.value)" onfocus="showRecentSearches()" autocomplete="off">
     <button id="voice-search-btn" onclick="startVoiceSearch()" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-emerald-400 text-base transition" title="Voice Search" aria-label="Voice search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3m-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1zm6 6c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92z"/></svg></button>
   </div>
   <!-- Recent searches -->
@@ -4387,7 +4387,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
   <!-- Back bar -->
   <div class="flex items-center gap-3 px-4 py-3 border-b border-gray-800 sticky top-0 bg-gray-950/95 backdrop-blur z-10">
     <button onclick="closeVendorProfile()" class="w-8 h-8 flex items-center justify-center rounded-xl bg-gray-800 text-gray-300 hover:text-white hover:bg-gray-700 transition text-sm font-black">←</button>
-    <span class="text-sm font-black text-white" id="vp-back-title">Vendor Profile</span>
+    <span class="text-sm font-black text-white" id="vp-back-title">Store Profile</span>
   </div>
 
   <!-- Profile Hero -->
@@ -4401,8 +4401,8 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       </div>
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
-          <h2 id="vp-name" class="text-lg font-black text-white">Vendor Name</h2>
-          <span id="vp-role-badge" class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg bg-emerald-900/60 text-emerald-400 border border-emerald-800">Vendor</span>
+          <h2 id="vp-name" class="text-lg font-black text-white">Store Name</h2>
+          <span id="vp-role-badge" class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg bg-emerald-900/60 text-emerald-400 border border-emerald-800">Store</span>
           <span id="vp-verified-badge" class="hidden text-[9px] font-black text-sky-400">✅</span>
         </div>
         <div id="vp-business" class="text-xs text-gray-400 mt-0.5"></div>
@@ -4454,7 +4454,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       <span class="text-2xl flex-shrink-0">🚫</span>
       <div>
         <div class="text-xs font-black text-red-300">Partner Suspended</div>
-        <div class="text-[10px] text-red-400 mt-0.5">This vendor has been suspended for repeated food quality violations. You cannot place orders from this vendor.</div>
+        <div class="text-[10px] text-red-400 mt-0.5">This store has been suspended for repeated food quality violations. You cannot place orders from this store.</div>
       </div>
     </div>
 
@@ -4505,7 +4505,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
     </div>
 
     <div id="post-user-notice" class="hidden bg-sky-950/30 border border-sky-900/40 rounded-xl p-3 text-[11px] text-sky-300 leading-relaxed">
-      You can post regular updates. To sell or offer services, choose Vendor, Artisan or Rider in <strong>Account → Account Role</strong>.
+      You can post regular updates. To sell or offer services, choose Store, Artisan or Rider in <strong>Account → Account Role</strong>.
     </div>
 
     <div id="post-biz-fields" class="hidden flex-col gap-3 fade-up">
@@ -4670,15 +4670,10 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         <div id="pf-stock-wrap" class="flex flex-col gap-1"><label class="label-sm">Stock / quantity left</label><input type="text" id="pf-stock" placeholder="e.g. 12 units" class="inp"></div>
       </section>
 
-      <!-- 4. Location -->
-      <section class="pf-card">
-        <div class="pf-head">Location</div>
-        <div class="grid grid-cols-3 gap-2">
-          <div class="flex flex-col gap-1"><label class="label-sm">Town</label><input type="text" id="pf-town" class="inp"></div>
-          <div class="flex flex-col gap-1"><label class="label-sm">LGA</label><input type="text" id="pf-lga" class="inp"></div>
-          <div class="flex flex-col gap-1"><label class="label-sm">State</label><input type="text" id="pf-state" class="inp"></div>
-        </div>
-      </section>
+      <!-- Location comes from the poster's profile address, so there is nothing to type here -->
+      <div class="hidden" aria-hidden="true">
+        <input type="hidden" id="pf-town"><input type="hidden" id="pf-lga"><input type="hidden" id="pf-state">
+      </div>
 
       <!-- 5. Custom details -->
       <section class="pf-card">
@@ -4699,7 +4694,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
     <!-- Description + photos -->
     <section class="pf-card">
       <div class="pf-head" id="post-text-label">Post update</div>
-      <textarea id="post-text" rows="4" placeholder="What's happening in your area right now?" class="inp resize-none"></textarea>
+      <textarea id="post-text" rows="4" placeholder="Share an update with people near you" class="inp resize-none"></textarea>
       <div class="flex flex-col gap-2">
         <label class="pf-photo" id="post-image-upload-label">
           <span class="text-lg">📸</span>
@@ -4782,7 +4777,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
 <div id="new-chat-modal" class="modal-overlay hidden" onclick="if(event.target===this)this.classList.add('hidden')">
   <div class="modal-sheet">
     <div class="flex justify-between items-center mb-4">
-      <h3 class="text-base font-black text-white">Select Neighbor / Vendor</h3>
+      <h3 class="text-base font-black text-white">Select Neighbor / Store</h3>
       <button onclick="document.getElementById('new-chat-modal').classList.add('hidden')" class="text-gray-400 hover:text-white">✕</button>
     </div>
     <div id="users-list-for-chat" class="flex flex-col gap-2 max-h-60 overflow-y-auto"></div>
@@ -4983,7 +4978,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       <span class="text-4xl">🔗</span>
       <h3 class="text-base font-black text-white">Group Invite Link Ready</h3>
       <p class="text-xs text-gray-400 leading-relaxed px-4">Your neighbors can instantly tap and verify to pay their shares via their wallets securely.</p>
-      <button onclick="navigator.clipboard.writeText('https://ememart.ng/split/pay-share-'+Date.now()); showPopupNotif('📋','Link Copied','Share link is now on your clipboard.'); el('split-invite-modal').classList.add('hidden');" class="btn-primary mt-2">📋 Copy Share Payment Link</button>
+      <button onclick="navigator.clipboard.writeText('https://ememart.com/split/pay-share-'+Date.now()); showPopupNotif('📋','Link Copied','Share link is now on your clipboard.'); el('split-invite-modal').classList.add('hidden');" class="btn-primary mt-2">📋 Copy Share Payment Link</button>
     </div>
   </div>
 </div>
@@ -5140,7 +5135,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         </div>
         <button onclick="openRoleChangeModal()" class="btn-sm-outline text-[9px] whitespace-nowrap">Switch type</button>
       </div>
-      <div class="text-[10px] text-gray-500 leading-relaxed">Everyone starts as a user. Switch to vendor, artisan or rider here. Your first switch is instant. Any later switch needs admin approval.</div>
+      <div class="text-[10px] text-gray-500 leading-relaxed">Everyone starts as a user. Switch to store, artisan or rider here. Your first switch is instant. Any later switch needs admin approval.</div>
       <div id="acc-role-change-status" class="hidden bg-amber-950/30 border border-amber-900/40 rounded-xl p-3 text-[10px] text-amber-400 font-bold"></div>
     </div>
 
@@ -5161,7 +5156,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
           <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-pref-expiry" checked class="sr-only peer"><div class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div></label>
         </div>
         <div class="flex items-center justify-between">
-          <div><div class="text-xs font-bold text-white">Vendor Promos</div><div class="text-[9px] text-gray-500">Flash sales and vendor discounts</div></div>
+          <div><div class="text-xs font-bold text-white">Store Promos</div><div class="text-[9px] text-gray-500">Flash sales and store discounts</div></div>
           <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-pref-promos" checked class="sr-only peer"><div class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div></label>
         </div>
         <div class="flex items-center justify-between">
@@ -5319,7 +5314,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
     </div>
 
     <!-- Vendor Analytics (shown only for vendors) -->
-    <div data-acc="📊|Vendor Plan & Analytics" style="order:4" id="acc-vendor-analytics" class="hidden bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden fade-up">
+    <div data-acc="📊|Store Plan & Analytics" style="order:4" id="acc-vendor-analytics" class="hidden bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden fade-up">
 
       <!-- Current tier header -->
       <div id="vendor-tier-header" class="px-4 pt-4 pb-3 border-b border-gray-800 flex items-center justify-between">
@@ -5633,7 +5628,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
             <span class="text-base">🤢</span>
             <div class="text-left">
               <div class="text-xs font-black text-white">Spoiled Food Reports</div>
-              <div class="text-[9px] text-gray-400">Track vendor food quality complaints</div>
+              <div class="text-[9px] text-gray-400">Track store food quality complaints</div>
             </div>
           </div>
           <span id="spoil-log-chevron" class="text-gray-400 font-black">▼</span>
@@ -5664,7 +5659,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         <!-- Order info preview -->
         <div id="dispute-order-preview" class="hidden bg-gray-950 border border-gray-800 rounded-xl p-3 flex flex-col gap-1">
           <div class="flex justify-between"><span class="text-[10px] text-gray-400">Item</span><span id="dop-item" class="text-[10px] font-black text-white">—</span></div>
-          <div class="flex justify-between"><span class="text-[10px] text-gray-400">Vendor</span><span id="dop-vendor" class="text-[10px] font-black text-white">—</span></div>
+          <div class="flex justify-between"><span class="text-[10px] text-gray-400">Store</span><span id="dop-vendor" class="text-[10px] font-black text-white">—</span></div>
           <div class="flex justify-between"><span class="text-[10px] text-gray-400">Amount</span><span id="dop-amount" class="text-[10px] font-black text-emerald-400 mono">—</span></div>
           <div class="flex justify-between"><span class="text-[10px] text-gray-400">Order Date</span><span id="dop-date" class="text-[10px] font-black text-white">—</span></div>
           <div class="flex justify-between"><span class="text-[10px] text-gray-400">Escrow</span><span id="dop-escrow" class="text-[10px] font-black text-amber-400">—</span></div>
@@ -5705,7 +5700,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
           </div>
           <div class="dispute-reason-opt" onclick="selectDisputeReason(this,'vendor_unresponsive')">
             <span class="text-base">📵</span>
-            <div class="flex-1"><div class="text-xs font-black text-white">Vendor Not Responding</div><div class="text-[9px] text-gray-400">Vendor has gone silent after payment</div></div>
+            <div class="flex-1"><div class="text-xs font-black text-white">Store Not Responding</div><div class="text-[9px] text-gray-400">Store has gone silent after payment</div></div>
             <span class="dispute-reason-check hidden text-emerald-400 font-black">✓</span>
           </div>
           <div class="dispute-reason-opt" onclick="selectDisputeReason(this,'overcharged')">
@@ -5729,7 +5724,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         </div>
         <div class="flex flex-col gap-1">
           <label class="label-sm">What happened? (be specific)</label>
-          <textarea id="dispute-desc" rows="4" placeholder="e.g. I ordered Jollof Rice at 2:30 PM. The rider said delivered at 3:15 PM but I never received anything. I tried calling the vendor 3 times..." class="inp text-xs resize-none"></textarea>
+          <textarea id="dispute-desc" rows="4" placeholder="e.g. I ordered Jollof Rice at 2:30 PM. The rider said delivered at 3:15 PM but I never received anything. I tried calling the store 3 times..." class="inp text-xs resize-none"></textarea>
           <div class="flex justify-end"><span id="dispute-desc-count" class="text-[9px] text-gray-500">0 / 500</span></div>
         </div>
         <!-- Evidence upload -->
@@ -5750,7 +5745,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
             <button onclick="selectResolution('full_refund', this)" class="resolution-btn bg-gray-800 border border-gray-700 rounded-xl p-2.5 text-[9px] font-black text-gray-300 hover:border-emerald-500 hover:text-emerald-400 transition text-center">💰 Full Refund</button>
             <button onclick="selectResolution('partial_refund', this)" class="resolution-btn bg-gray-800 border border-gray-700 rounded-xl p-2.5 text-[9px] font-black text-gray-300 hover:border-emerald-500 hover:text-emerald-400 transition text-center">💵 Partial Refund</button>
             <button onclick="selectResolution('redelivery', this)" class="resolution-btn bg-gray-800 border border-gray-700 rounded-xl p-2.5 text-[9px] font-black text-gray-300 hover:border-emerald-500 hover:text-emerald-400 transition text-center">🔄 Re-delivery</button>
-            <button onclick="selectResolution('vendor_warning', this)" class="resolution-btn bg-gray-800 border border-gray-700 rounded-xl p-2.5 text-[9px] font-black text-gray-300 hover:border-emerald-500 hover:text-emerald-400 transition text-center">⚠️ Warn Vendor</button>
+            <button onclick="selectResolution('vendor_warning', this)" class="resolution-btn bg-gray-800 border border-gray-700 rounded-xl p-2.5 text-[9px] font-black text-gray-300 hover:border-emerald-500 hover:text-emerald-400 transition text-center">⚠️ Warn Store</button>
           </div>
         </div>
       </div>
@@ -5773,7 +5768,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         <button onclick="sendFAQ('How do I use my fingerprint?')" class="filter-pill text-[8px] py-1">👆 Use fingerprint</button>
         <button onclick="sendFAQ('How do I withdraw money?')" class="filter-pill text-[8px] py-1">🏦 Withdraw funds</button>
         <button onclick="sendFAQ('My order never arrived, what do I do?')" class="filter-pill text-[8px] py-1">📦 Order not arrived</button>
-        <button onclick="sendFAQ('How do I become a vendor?')" class="filter-pill text-[8px] py-1">🏪 Become a vendor</button>
+        <button onclick="sendFAQ('How do I become a store?')" class="filter-pill text-[8px] py-1">🏪 Become a store</button>
       </div>
     </div>
     <div class="flex-1 p-3 overflow-y-auto flex flex-col gap-2 bg-gray-950/40 max-h-64" id="support-messages-container">
@@ -5823,7 +5818,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       </div>
       <div class="bg-amber-950/30 border border-amber-900/40 rounded-xl p-3 flex gap-3 items-start">
         <span class="text-xl flex-shrink-0">⚠️</span>
-        <div><div class="text-xs font-black text-white">5th Spoiled Food Report</div><div class="text-[10px] text-amber-400 font-black mt-0.5">Refund + Vendor Suspended</div><div class="text-[10px] text-gray-400 mt-0.5">Vendor is suspended and pays ₦10,000 penalty to Ememart.</div></div>
+        <div><div class="text-xs font-black text-white">5th Spoiled Food Report</div><div class="text-[10px] text-amber-400 font-black mt-0.5">Refund + Store Suspended</div><div class="text-[10px] text-gray-400 mt-0.5">Store is suspended and pays ₦10,000 penalty to Ememart.</div></div>
       </div>
       <div class="bg-gray-900 border border-gray-800 rounded-xl p-3 flex gap-3 items-start">
         <span class="text-xl flex-shrink-0">⏰</span>
@@ -5831,7 +5826,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       </div>
       <div class="bg-gray-900 border border-gray-800 rounded-xl p-3 flex gap-3 items-start">
         <span class="text-xl flex-shrink-0">🔄</span>
-        <div><div class="text-xs font-black text-white">Buyer Changed Mind</div><div class="text-[10px] text-red-400 font-black mt-0.5">No Refund</div><div class="text-[10px] text-gray-400 mt-0.5">Vendor may agree to cancel but escrow fees are always forfeited.</div></div>
+        <div><div class="text-xs font-black text-white">Buyer Changed Mind</div><div class="text-[10px] text-red-400 font-black mt-0.5">No Refund</div><div class="text-[10px] text-gray-400 mt-0.5">Store may agree to cancel but escrow fees are always forfeited.</div></div>
       </div>
     </div>
     <div class="bg-gray-950 border border-gray-800 rounded-xl p-3">
@@ -5909,7 +5904,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
     <button id="nav-saved" onclick="navTo('saved')" class="sticky-btn relative">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
       <span>Saved</span>
-      <span id="saved-count-badge" class="absolute top-1 right-2 bg-emerald-500 text-gray-950 text-[8px] font-black w-3.5 h-3.5 rounded-full flex items-center justify-center hidden">0</span>
+      <span id="saved-count-badge" style="position:absolute;top:2px;left:calc(50% + 4px);min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#f59e0b;color:#1f2937;font-size:9px;font-weight:900;line-height:1;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff;display:none">0</span>
     </button>
     <button id="nav-post" onclick="navTo('post')" class="sticky-btn">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
@@ -6053,14 +6048,14 @@ let _obSelectedRole = 'user';
 
 const OB_ROLE_META = {
   user    : { icon:'🛍️', title:'Buyer account ready',           desc:'You can order food and hire artisans right away' },
-  vendor  : { icon:'🍲', title:'Vendor account ready',          desc:'Tap ➕ Post to list your food and start receiving orders' },
+  vendor  : { icon:'🍲', title:'Store account ready',          desc:'Tap ➕ Post to list your food and start receiving orders' },
   rider   : { icon:'🏍️', title:'Rider account ready',           desc:'Go online in your dashboard to start receiving delivery requests' },
   artisan : { icon:'🔧', title:'Artisan account ready',         desc:'Post your service listing and start getting bookings today' },
 };
 
 const OB_SLIDE3_META = {
   user    : { icon:'📰', title:'Your Feed,\n<span class="text-emerald-400">Your Area</span>', body:'Browse the <strong class="text-white">Feed tab</strong> to discover food, artisans, and updates from people near you.', extraIcon:'⭐', extraTitle:'Tap 💾 to save any listing', extraBody:'Build collections of your favourite vendors' },
-  vendor  : { icon:'📢', title:'Post & Start\n<span class="text-amber-400">Earning</span>', body:'Tap the <strong class="text-white">➕ Post button</strong> to create a food listing. It goes live instantly to buyers nearby.', extraIcon:'📊', extraTitle:'Track views & orders', extraBody:'Your vendor analytics update in real time' },
+  vendor  : { icon:'📢', title:'Post & Start\n<span class="text-amber-400">Earning</span>', body:'Tap the <strong class="text-white">➕ Post button</strong> to create a food listing. It goes live instantly to buyers nearby.', extraIcon:'📊', extraTitle:'Track views & orders', extraBody:'Your store analytics update in real time' },
   rider   : { icon:'🏍️', title:'Accept Orders,\n<span class="text-sky-400">Earn Per Trip</span>', body:'Go online in your <strong class="text-white">Account → Rider Dashboard</strong> to see available orders sorted by distance.', extraIcon:'💰', extraTitle:'Earnings credited instantly', extraBody:'Delivery fee goes to your wallet on confirmed delivery' },
   artisan : { icon:'🔧', title:'List Your\n<span class="text-purple-400">Services</span>', body:'Tap <strong class="text-white">➕ Post → Business Post</strong> to list your service with photos, price range and portfolio.', extraIcon:'📅', extraTitle:'Get booked directly', extraBody:'Buyers message you to arrange appointments' },
 };
@@ -7282,18 +7277,22 @@ function relistPost(postId){
 }
 
 
-function startChat(userId){
+function startChat(userId, nameHint){
   if(String(userId).indexOf('demo-')===0){ showPopupNotif('ℹ️','Sample seller','This is a sample seller for previewing the design, so chat is not available.'); return; }
   if(!state.session){
-    showPopupNotif('🔐','Sign In','Please sign in to chat with vendors and riders.');
+    showPopupNotif('🔐','Sign In','Please sign in to chat with stores and riders.');
     navTo('auth'); return;
   }
+  if(String(userId) === String(state.session.id)){ showPopupNotif('⚠️','Not allowed','You cannot message yourself.'); return; }
   const partner = state.users.find(u => u.id === userId);
-  if(!partner){ showPopupNotif('⚠️','Not Found','User not found.'); return; }
-  const pairId = [state.session.id, userId].sort().join('-');
-  if(!state.chats[pairId]) state.chats[pairId] = [];
-  navTo('chat');
-  setTimeout(() => openChatWith(pairId, partner.name, partner.role), 120);
+  if(partner){
+    const pairId = [state.session.id, userId].sort().join('-');
+    if(!state.chats[pairId]) state.chats[pairId] = [];
+    navTo('chat');
+    setTimeout(() => openChatWith(pairId, partner ? partner.name : (nameHint || 'User'), partner ? partner.role : 'user'), 120);
+    return;
+  }
+  msgVendor(userId, nameHint || '');       // live mode: loads the person first, then opens the chat
 }
 
 // [removed duplicate function block lines 3768-3779]
@@ -8120,7 +8119,7 @@ function createPostCardHTML(post, card){
   if(post.vendorSuspended || isVendorSuspended(post.authorId)){
     const overlay = document.createElement('div');
     overlay.className = 'absolute inset-0 bg-red-950/20 border border-red-900/50 rounded-2xl flex items-center justify-center pointer-events-none';
-    overlay.innerHTML = '<div class="bg-red-950 border border-red-800 rounded-xl px-3 py-1.5 text-xs font-black text-red-400">🚫 Vendor Suspended</div>';
+    overlay.innerHTML = '<div class="bg-red-950 border border-red-800 rounded-xl px-3 py-1.5 text-xs font-black text-red-400">🚫 Store Suspended</div>';
     card.style.position = 'relative';
     card.appendChild(overlay);
     card.querySelectorAll('.btn-sm-primary').forEach(b => { b.disabled = true; b.classList.add('opacity-40','cursor-not-allowed'); });
@@ -8208,7 +8207,7 @@ function submitComment(){
 }
 
 function sharePostWire(id){
-  const dummyUrl = `https://ememart.ng/wire/post-${id}`;
+  const dummyUrl = `https://ememart.com/wire/post-${id}`;
   navigator.clipboard?.writeText(dummyUrl).catch(()=>{});
   showPopupNotif('🔗','Link Copied','Hyperlocal wire deep link reference captured to local clipboard.');
 }
@@ -8444,7 +8443,7 @@ function buildReceiptText(){
 Order ID   : ${orderId}
 ─────────────────────────────
 Item       : ${foodName}
-Vendor     : ${vendor}
+Store     : ${vendor}
 Quantity   : ${qty}
 Deliver to : ${address}
 ─────────────────────────────
@@ -8454,7 +8453,7 @@ Balance    : ${balance}
 Date/Time  : ${time}
 ─────────────────────────────
 Thank you for using Ememart!
-Powered by ememart.ng`;
+Powered by ememart.com`;
 }
 
 function buildReceiptHTML(){
@@ -8478,7 +8477,7 @@ function buildReceiptHTML(){
   <div class="status">✓ PAYMENT CONFIRMED</div>
   <hr class="divider">
   <div class="row"><span class="label">Item</span><span class="value">${foodName}</span></div>
-  <div class="row"><span class="label">Vendor</span><span class="value">${vendor}</span></div>
+  <div class="row"><span class="label">Store</span><span class="value">${vendor}</span></div>
   <div class="row"><span class="label">Qty</span><span class="value">${qty}</span></div>
   <div class="row"><span class="label">Deliver to</span><span class="value">${address}</span></div>
   <hr class="divider">
@@ -8486,7 +8485,7 @@ function buildReceiptHTML(){
   <div class="row"><span class="label">Balance</span><span class="value">${balance}</span></div>
   <div class="row"><span class="label">Date</span><span class="value">${time}</span></div>
   <hr class="divider">
-  <div class="footer">Thank you for ordering on Ememart!<br>support@ememart.ng · www.ememart.ng</div>
+  <div class="footer">Thank you for ordering on Ememart!<br>help@ememart.com · www.ememart.com</div>
 </div></body></html>`;
 }
 
@@ -8495,7 +8494,7 @@ function shareReceiptVia(platform){
   const encoded = encodeURIComponent(text);
   const urls = {
     whatsapp : `https://wa.me/?text=${encoded}`,
-    telegram : `https://t.me/share/url?url=${encodeURIComponent('https://ememart.ng')}&text=${encoded}`,
+    telegram : `https://t.me/share/url?url=${encodeURIComponent('https://ememart.com')}&text=${encoded}`,
     email    : `mailto:?subject=${encodeURIComponent('Ememart Receipt')}&body=${encoded}`,
     sms      : `sms:?body=${encoded}`,
     twitter  : `https://twitter.com/intent/tweet?text=${encoded}`,
@@ -8564,7 +8563,7 @@ Category   : ${txn.category || '—'}
 Date/Time  : ${new Date(txn.ts).toLocaleString()}
 ─────────────────────────────
 Thank you for using Ememart!
-Powered by ememart.ng`;
+Powered by ememart.com`;
   el('txn-receipt-text-holder').value = text;
   el('txn-receipt-modal').classList.remove('hidden');
 }
@@ -8574,7 +8573,7 @@ function shareTxnReceiptVia(platform){
   const encoded = encodeURIComponent(text);
   const urls = {
     whatsapp : `https://wa.me/?text=${encoded}`,
-    telegram : `https://t.me/share/url?url=${encodeURIComponent('https://ememart.ng')}&text=${encoded}`,
+    telegram : `https://t.me/share/url?url=${encodeURIComponent('https://ememart.com')}&text=${encoded}`,
     email    : `mailto:?subject=${encodeURIComponent('Ememart Transaction Receipt')}&body=${encoded}`,
     sms      : `sms:?body=${encoded}`,
     twitter  : `https://twitter.com/intent/tweet?text=${encoded}`,
@@ -8853,6 +8852,28 @@ function openNewChatModal(){
   });
 }
 
+// ---- unread messages (remembered on this phone) ----
+function chatSeenKey(pid){ return 'ememart_chat_seen_' + pid; }
+function chatSeen(pid){ try{ return parseInt(localStorage.getItem(chatSeenKey(pid)),10) || 0; }catch(e){ return 0; } }
+function chatMarkSeen(pid){
+  const msgs = (state.chats && state.chats[pid]) || [];
+  const last = msgs.length ? msgs[msgs.length-1].ts : Date.now();
+  try{ localStorage.setItem(chatSeenKey(pid), String(Math.max(last, chatSeen(pid)))); }catch(e){}
+}
+function chatUnread(pid){
+  const me = state.session && state.session.id; if(!me) return 0;
+  const seen = chatSeen(pid);
+  return ((state.chats && state.chats[pid]) || []).filter(m => m.sender !== me && m.ts > seen).length;
+}
+function updateChatBadge(){
+  const b = el('chat-count-badge'); if(!b) return;
+  let n = 0; Object.keys(state.chats || {}).forEach(pid => { n += chatUnread(pid); });
+  b.textContent = n > 99 ? '99+' : String(n);
+  b.style.cssText = 'position:absolute;top:2px;left:calc(50% + 4px);min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#ef4444;color:#fff;font-size:9px;font-weight:900;line-height:1;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff;display:' + (n ? 'flex' : 'none');
+  b.classList.remove('hidden');
+}
+window.chatUnread = chatUnread; window.updateChatBadge = updateChatBadge; window.chatMarkSeen = chatMarkSeen;
+
 function openChatWith(pairId, partnerName, partnerRole){
   state.activeChatPartnerId = pairId;
   el('chat-inbox-view').classList.add('hidden');
@@ -8860,13 +8881,15 @@ function openChatWith(pairId, partnerName, partnerRole){
   el('active-chat-title').textContent = partnerName;
   el('active-chat-subtitle').textContent = partnerRole;
   renderChatMessages();
+  chatMarkSeen(pairId); updateChatBadge();
 }
 
 function closeActiveChat(){
+  if(state.activeChatPartnerId){ chatMarkSeen(state.activeChatPartnerId); }
   state.activeChatPartnerId = null;
   el('chat-conversation-view').classList.add('hidden');
   el('chat-inbox-view').classList.remove('hidden');
-  renderInbox();
+  renderInbox(); updateChatBadge();
 }
 
 function renderChatMessages(){
@@ -9256,17 +9279,12 @@ function toggleSavePost(id){
 
 function updateSavedBadge(){
   const count = getSavedItems().length;
-  const btn = el('nav-saved');
-  if(btn){
-    let badge = btn.querySelector('.badge-count');
-    if(!badge && count > 0){
-      badge = document.createElement('span');
-      badge.className = 'badge-count bg-amber-500 text-gray-950 text-[8px] font-black px-1 rounded-md ml-1';
-      btn.appendChild(badge);
-    }
-    if(badge && count === 0) badge.remove();
-    else if(badge) badge.textContent = count;
-  }
+  const btn = el('nav-saved'); if(!btn) return;
+  btn.querySelectorAll('.badge-count').forEach(n => n.remove());       // old badge under the label
+  const badge = el('saved-count-badge'); if(!badge) return;
+  badge.textContent = count > 99 ? '99+' : String(count);
+  badge.classList.toggle('hidden', count === 0);
+  badge.style.display = count === 0 ? 'none' : 'flex';
 }
 
 function renderSaved(){ renderSavedItems(); } // alias
@@ -9504,7 +9522,7 @@ function renderDisputeTickets(){
   const reasonLabels = {
     food_never_arrived:'📦 Food Never Arrived', wrong_food:'❌ Wrong Food', spoiled_food:'🤢 Spoiled Food',
     incomplete_order:'🍽️ Incomplete Order', artisan_incomplete:'🔧 Artisan Incomplete',
-    vendor_unresponsive:'📵 Vendor Unresponsive', overcharged:'💸 Overcharged', other:'❓ Other'
+    vendor_unresponsive:'📵 Store Unresponsive', overcharged:'💸 Overcharged', other:'❓ Other'
   };
 
   w.innerHTML = '';
@@ -9558,7 +9576,7 @@ function renderDisputeDetailModal(t){
     resolved:'✅ Resolved',
     closed:'🔒 Closed'
   };
-  const resLabels = { full_refund:'💰 Full Refund', partial_refund:'💵 Partial Refund', redelivery:'🔄 Re-delivery', vendor_warning:'⚠️ Warn Vendor' };
+  const resLabels = { full_refund:'💰 Full Refund', partial_refund:'💵 Partial Refund', redelivery:'🔄 Re-delivery', vendor_warning:'⚠️ Warn Store' };
 
   // Header
   const hdr = el('ddetail-header');
@@ -10955,7 +10973,7 @@ function openGroupOrderModal(){
 function createGroupOrder(){
   const name = el('group-order-name')?.value.trim();
   if(!name){ showPopupNotif('⚠️','Name Required','Enter a group order name.'); return; }
-  const link = `https://ememart.ng/group-order/${Date.now()}`;
+  const link = `https://ememart.com/group-order/${Date.now()}`;
   navigator.clipboard?.writeText(link).catch(()=>{});
   el('group-order-modal').classList.add('hidden');
   showPopupNotif('👥','Group Created!',`Group "${name}" created. Link copied — share with your friends!`);
@@ -10970,10 +10988,10 @@ function selectVendorTier(tier){
   if(!state.session) return;
   if(state.session.balance < price){ showPopupNotif('❌','Insufficient Funds',`Fund your wallet with at least ₦${fmt(price)} to upgrade.`); return; }
   state.session.balance -= price;
-  addTransaction({ type:'debit', category:'subscription', userId:state.session.id, amount:price, desc:`Vendor ${tier} plan subscription` });
+  addTransaction({ type:'debit', category:'subscription', userId:state.session.id, amount:price, desc:`Store ${tier} plan subscription` });
   syncAccountDisplay();
   el('vendor-tier-modal').classList.add('hidden');
-  showPopupNotif('⭐','Plan Upgraded!',`You are now on the ${tier.charAt(0).toUpperCase()+tier.slice(1)} vendor plan!`);
+  showPopupNotif('⭐','Plan Upgraded!',`You are now on the ${tier.charAt(0).toUpperCase()+tier.slice(1)} store plan!`);
 }
 
 // ============================================================
@@ -11024,15 +11042,38 @@ function refreshPostFormRoleFields(){
   el('pf-rider-extra')?.classList.toggle('hidden', !isRider);
   el('pf-condition-wrap')?.classList.toggle('hidden', isFood || isRider);
   el('pf-stock-wrap')?.classList.toggle('hidden', isFood);
+
+  // description hint that fits what is being listed
+  const ta = el('post-text');
+  if(ta){
+    ta.placeholder = !biz ? 'Share an update with people near you'
+      : isFood ? 'Describe the food: what is in it, portion size, and how long it takes to prepare'
+      : isRider ? 'Describe your delivery service: areas you cover, what you can carry, and when you are available'
+      : (isArtisan && t === 'shop') ? 'Describe the item: size, quality, what is included, and anything the buyer should know'
+      : isArtisan ? 'Describe the service: what you do, your experience, and what the customer should expect'
+      : 'Describe the item: size, quality, what is included, and anything the buyer should know';
+  }
+  // price types that make sense for the kind of listing
+  const ps = el('pf-price-type');
+  if(ps){
+    const opts = isFood ? ['Fixed','Negotiable']
+      : isRider ? ['Fixed','Negotiable','Per Trip']
+      : (isArtisan && t === 'shop') ? ['Fixed','Negotiable']
+      : isArtisan ? ['Fixed','Negotiable','Per Hour','Per Day','Per Job']
+      : ['Fixed','Negotiable'];
+    const cur = ps.value;
+    ps.innerHTML = '<option value="">Select</option>' + opts.map(o => `<option>${o}</option>`).join('');
+    if(opts.includes(cur)) ps.value = cur;
+  }
 }
 
 function prefillPostLocation(){
   const s = state.session || {};
-  const set = (id, v) => { const e = el(id); if(e && !e.value) e.value = v || ''; };
+  const set = (id, v) => { const e = el(id); if(e) e.value = v || ''; };
   set('pf-town', s.town); set('pf-lga', s.lga); set('pf-state', s.state);
   const chip = el('pf-posting-as');
   if(chip){
-    const roleLbl = { vendor:'Vendor', artisan:'Artisan', rider:'Rider', user:'User' }[s.role || 'user'] || '';
+    const roleLbl = { vendor:'Store', artisan:'Artisan', rider:'Rider', user:'User' }[s.role || 'user'] || '';
     const who = s.business || s.name || '';
     chip.textContent = who ? `${who} · ${roleLbl}` : '';
     chip.classList.toggle('hidden', !who);
@@ -11659,7 +11700,7 @@ window.showPanel = function(panel){
 // ROLE CHANGE APPLICATION
 // ============================================================
 function getRoleLabel(role){
-  return { user:'User', buyer:'User', vendor:'Vendor', rider:'Rider', artisan:'Artisan', admin:'Admin' }[role] || role;
+  return { user:'User', buyer:'User', vendor:'Store', rider:'Rider', artisan:'Artisan', admin:'Admin' }[role] || role;
 }
 window._pendingRole = null;
 
@@ -11706,7 +11747,7 @@ async function saveProfileForm(){
   if(!fn){ showPopupNotif('⚠️','Name needed','Enter your first name.'); return; }
   const needRole = !el('pm-role-wrap').classList.contains('hidden');
   const role = needRole ? el('pm-role').value : '';
-  if(needRole && !role){ showPopupNotif('⚠️','Choose a type','Pick Vendor, Artisan or Rider.'); return; }
+  if(needRole && !role){ showPopupNotif('⚠️','Choose a type','Pick Store, Artisan or Rider.'); return; }
   const biz = v('pm-biz');
   if((needRole || (s.role||'user') !== 'user') && !biz){ showPopupNotif('⚠️','Business name needed','Enter the name buyers will see.'); return; }
   if(!v('pm-town') || !v('pm-lga') || !v('pm-state')){ showPopupNotif('⚠️','Location needed','Enter your town, LGA and state.'); return; }
@@ -12113,9 +12154,9 @@ async function setTransactionPin(){
 function sharePost(postId){
   const post=state.posts.find(p=>p.id===postId); if(!post)return;
   const shareText=post.price
-    ?`🛒 ${post.foodName||post.text||'Check this out'} — ₦${fmt(post.price)} by ${post.authorName} on Ememart!\nhttps://ememart.ng/post/${postId}`
-    : `📢 ${(post.text||'').slice(0,100)} — via ${post.authorName} on Ememart!\nhttps://ememart.ng/post/${postId}`;
-  const shareUrl=`https://ememart.ng/post/${postId}`;
+    ?`🛒 ${post.foodName||post.text||'Check this out'} — ₦${fmt(post.price)} by ${post.authorName} on Ememart!\nhttps://ememart.com/post/${postId}`
+    : `📢 ${(post.text||'').slice(0,100)} — via ${post.authorName} on Ememart!\nhttps://ememart.com/post/${postId}`;
+  const shareUrl=`https://ememart.com/post/${postId}`;
   const encodedText=encodeURIComponent(shareText);
   const encodedUrl=encodeURIComponent(shareUrl);
 
@@ -12290,7 +12331,7 @@ function renderMyOrders(){
     const div=document.createElement('div');
     div.className='bg-gray-950 border border-gray-800 rounded-xl p-3 flex flex-col gap-1.5';
     const canCancel=o.status==='pending'&&(Date.now()-o.ts)<5*60*1000;
-    div.innerHTML=`<div class="flex justify-between items-start"><div class="text-xs font-black text-white">${o.foodName||'Order'}</div><span class="text-[9px] font-black ${sc[o.status]||'text-gray-400'}">${sl[o.status]||o.status}</span></div><div class="text-[9px] text-gray-400">From <strong class="text-gray-300">${o.authorName||'Vendor'}</strong> · ${new Date(o.ts).toLocaleString()}</div><div class="flex justify-between items-center"><span class="text-[10px] text-emerald-400 font-black mono">₦${fmt(o.total||0)}</span><div class="flex gap-1">${o.status==='delivered'&&o.escrow?`<button onclick="releaseEscrow('${o.postId}','${o.id}')" class="btn-sm-primary text-[8px] py-1 px-2">💰 Release</button>`:''}${canCancel?`<button onclick="cancelOrder('${o.postId}','${o.id}')" class="text-[8px] font-black text-red-400 border border-red-900 px-2 py-1 rounded-lg">Cancel</button>`:''}<button onclick="showOrderReceipt('${o.id}')" class="text-[8px] font-black text-gray-400 border border-gray-700 px-2 py-1 rounded-lg">📄</button></div></div>`;
+    div.innerHTML=`<div class="flex justify-between items-start"><div class="text-xs font-black text-white">${o.foodName||'Order'}</div><span class="text-[9px] font-black ${sc[o.status]||'text-gray-400'}">${sl[o.status]||o.status}</span></div><div class="text-[9px] text-gray-400">From <strong class="text-gray-300">${o.authorName||'Store'}</strong> · ${new Date(o.ts).toLocaleString()}</div><div class="flex justify-between items-center"><span class="text-[10px] text-emerald-400 font-black mono">₦${fmt(o.total||0)}</span><div class="flex gap-1">${o.status==='delivered'&&o.escrow?`<button onclick="releaseEscrow('${o.postId}','${o.id}')" class="btn-sm-primary text-[8px] py-1 px-2">💰 Release</button>`:''}${canCancel?`<button onclick="cancelOrder('${o.postId}','${o.id}')" class="text-[8px] font-black text-red-400 border border-red-900 px-2 py-1 rounded-lg">Cancel</button>`:''}<button onclick="showOrderReceipt('${o.id}')" class="text-[8px] font-black text-gray-400 border border-gray-700 px-2 py-1 rounded-lg">📄</button></div></div>`;
     w.appendChild(div);
   });
 }
@@ -12372,13 +12413,13 @@ function confirmDelivery(){
 // SUPPORT CHATBOT FAQ
 // ============================================================
 const FAQ_ANSWERS={
-  'How does escrow work?':'🔐 When you pay, Ememart holds your money safely. It\'s only released to the vendor after you tap "Confirm Delivery". Disputes are resolved within 48 hours.',
+  'How does escrow work?':'🔐 When you pay, Ememart holds your money safely. It\'s only released to the store after you tap "Confirm Delivery". Disputes are resolved within 48 hours.',
   'How do I get a refund?':'💸 Go to Safety → Disputes → Open Ticket. Approved refunds return to your wallet within 48 hours. Food never arrived, wrong food, or spoiled food all qualify.',
   'How do I verify my identity (KYC)?':'🪪 Go to Account → Get Verified. Individuals use their NIN, registered businesses use their CAC certificate. It is free and our team reviews it by hand in 24-48 hours. Verified accounts get a blue tick and higher wallet limits.',
   'How do I withdraw money?':'🏦 Go to Account → Finance Hub → Withdraw. Select your bank, enter account number and amount, confirm with your 4-digit transaction PIN.',
   'My order never arrived, what do I do?':'📦 Wait 2 hours from order time, then go to Safety → Disputes → Open Ticket and select "Order Never Arrived". You\'ll get a full refund.',
   'How do I use my fingerprint?':'👆 Go to Account → Security and turn on Fingerprint to sign in and lock the app. Go to Account → Payment settings and turn on Pay with fingerprint to confirm withdrawals and payments. Your fingerprint stays on your phone. Ememart never sees it. Your PIN and password still work if the fingerprint does not.',
-  'How do I become a vendor?':'🏪 Register and select "Food Vendor" as your role. Complete KYC verification, then go to the Post tab to create your first food listing. Free tier allows 5 active items.',
+  'How do I become a store?':'🏪 Register and select "Food Vendor" as your role. Complete KYC verification, then go to the Post tab to create your first food listing. Free tier allows 5 active items.',
 };
 function sendSupportMessage(){
   const inp=el('support-msg-inp'); const box=el('support-chat-box');
@@ -12784,7 +12825,7 @@ function resetEscrowSteps(){
   if(b){ b.textContent='2'; b.className='w-5 h-5 rounded-full bg-gray-700 border border-gray-600 flex items-center justify-center text-[9px] font-black text-gray-400 flex-shrink-0'; }
   if(bl) bl.textContent = 'Rider delivers your order';
   if(c){ c.textContent='3'; c.className='w-5 h-5 rounded-full bg-gray-700 border border-gray-600 flex items-center justify-center text-[9px] font-black text-gray-400 flex-shrink-0'; }
-  if(cl) cl.textContent = 'You confirm delivery → vendor paid';
+  if(cl) cl.textContent = 'You confirm delivery → store paid';
 }
 
 // --- Demo: simulate rider delivering after 8s ---
@@ -12817,7 +12858,7 @@ function confirmEscrowDelivery(){
   const c  = el('escrow-step-confirmed-icon');
   const cl = el('escrow-step-confirmed-label');
   if(c){ c.textContent='✓'; c.className='w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center text-[9px] font-black text-gray-900 flex-shrink-0'; }
-  if(cl) cl.textContent = 'You confirmed — vendor has been paid ✅';
+  if(cl) cl.textContent = 'You confirmed — store has been paid ✅';
 
   // Show released state
   el('escrow-confirm-section')?.classList.add('hidden');
@@ -13225,8 +13266,8 @@ function renderPublishChecklist(post){
 const TRACKING_KEY = 'ememart_order_tracking_v1';
 
 const TRACK_STEPS = [
-  { key:'placed',     icon:'📋', label:'Order Placed',       desc:'Your order has been sent to the vendor.',          color:'text-gray-400',   bg:'bg-gray-900 border-gray-800' },
-  { key:'accepted',   icon:'✅', label:'Order Accepted',      desc:'The vendor has confirmed your order.',             color:'text-sky-400',    bg:'bg-sky-950/30 border-sky-900/50' },
+  { key:'placed',     icon:'📋', label:'Order Placed',       desc:'Your order has been sent to the store.',          color:'text-gray-400',   bg:'bg-gray-900 border-gray-800' },
+  { key:'accepted',   icon:'✅', label:'Order Accepted',      desc:'The store has confirmed your order.',             color:'text-sky-400',    bg:'bg-sky-950/30 border-sky-900/50' },
   { key:'preparing',  icon:'👨‍🍳', label:'Being Prepared',     desc:'Your food is being cooked right now.',             color:'text-amber-400',  bg:'bg-amber-950/30 border-amber-900/50' },
   { key:'ready',      icon:'📦', label:'Ready for Pickup',   desc:'Food is ready. Waiting for rider to pick up.',     color:'text-purple-400', bg:'bg-purple-950/30 border-purple-900/50' },
   { key:'picked_up',  icon:'🏍️', label:'Picked Up',          desc:'Rider has collected your food and is on the way.', color:'text-indigo-400', bg:'bg-indigo-950/30 border-indigo-900/50' },
@@ -13292,11 +13333,11 @@ function advanceTrackingStep(orderId, postId, step){
 
   // Show notification for key milestones
   const notifMap = {
-    accepted   : ['✅','Order Confirmed!',   'Your vendor has accepted your order and is getting started.'],
+    accepted   : ['✅','Order Confirmed!',   'Your store has accepted your order and is getting started.'],
     preparing  : ['👨‍🍳','Being Prepared!',  'Your food is being cooked right now. Won\'t be long!'],
     picked_up  : ['📦','Rider Picked Up!',   `${record.riderName} has collected your food and is on the way!`],
     on_the_way : ['🏍️','On the Way!',        `Your order is ${record.distanceKm}km away. ETA: ${record.etaTime}`],
-    delivered  : ['🎉','Order Delivered!',   'Your food has arrived! Confirm delivery to release payment to vendor.'],
+    delivered  : ['🎉','Order Delivered!',   'Your food has arrived! Confirm delivery to release payment to store.'],
   };
   if(notifMap[step]) pushNotify(...notifMap[step]);
   playNotifSound && playNotifSound();
@@ -13356,7 +13397,7 @@ function renderBuyerOrders(){
       <div class="flex justify-between items-start">
         <div class="flex-1 min-w-0">
           <div class="text-xs font-black text-white truncate">${o.foodName||'Order'}</div>
-          <div class="text-[9px] text-gray-400">From <strong class="text-gray-300">${o.authorName||'Vendor'}</strong> · ${new Date(o.ts).toLocaleString()}</div>
+          <div class="text-[9px] text-gray-400">From <strong class="text-gray-300">${o.authorName||'Store'}</strong> · ${new Date(o.ts).toLocaleString()}</div>
         </div>
         <span class="text-[9px] font-black ${sc[o.status]||'text-gray-400'} flex-shrink-0 ml-2">${sl[o.status]||o.status}</span>
       </div>
@@ -13847,7 +13888,7 @@ function buildReferralDashboard(){
 // Override copyReferralLink to also track and open dashboard
 function copyReferralLink(){
   if(!state.session) return;
-  const link = `https://ememart.ng/ref/${state.session.id}`;
+  const link = `https://ememart.com/ref/${state.session.id}`;
   navigator.clipboard?.writeText(link).catch(()=>{});
   localStorage.setItem('ememart_ref_clicks', (parseInt(localStorage.getItem('ememart_ref_clicks')||'0')+1).toString());
   showPopupNotif('🔗','Referral Link Copied!',`Share: ${link}. Earn ₦500 when a friend deposits ₦1,000+`);
@@ -14245,11 +14286,11 @@ function showSpoilWarningOnProfile(vendorId){
 
   // Color and message based on count
   const levels = [
-    { min:1, max:1, color:'border-amber-900/40 bg-amber-950/20', icon:'⚠️', title:'1 Quality Report', msg:'This vendor has received 1 spoiled food complaint. Proceed with caution.', bar:'bg-amber-500' },
-    { min:2, max:2, color:'border-amber-900/60 bg-amber-950/30', icon:'⚠️', title:'2 Quality Reports', msg:'This vendor has had 2 complaints about food quality.', bar:'bg-amber-500' },
-    { min:3, max:3, color:'border-orange-900/50 bg-orange-950/20', icon:'🔶', title:'3 Quality Reports — Caution', msg:'Multiple complaints received. Consider ordering from another vendor.', bar:'bg-orange-500' },
+    { min:1, max:1, color:'border-amber-900/40 bg-amber-950/20', icon:'⚠️', title:'1 Quality Report', msg:'This store has received 1 spoiled food complaint. Proceed with caution.', bar:'bg-amber-500' },
+    { min:2, max:2, color:'border-amber-900/60 bg-amber-950/30', icon:'⚠️', title:'2 Quality Reports', msg:'This store has had 2 complaints about food quality.', bar:'bg-amber-500' },
+    { min:3, max:3, color:'border-orange-900/50 bg-orange-950/20', icon:'🔶', title:'3 Quality Reports — Caution', msg:'Multiple complaints received. Consider ordering from another store.', bar:'bg-orange-500' },
     { min:4, max:4, color:'border-red-900/50 bg-red-950/20', icon:'🚨', title:'4 Quality Reports — High Risk', msg:'⚠️ 1 more spoiled report will trigger automatic suspension and a ₦10,000 penalty.', bar:'bg-red-500' },
-    { min:5, max:999, color:'border-red-900 bg-red-950/40', icon:'🚫', title:'SUSPENDED — 5+ Reports', msg:'This vendor has reached the maximum spoiled food reports and is under review.', bar:'bg-red-600' },
+    { min:5, max:999, color:'border-red-900 bg-red-950/40', icon:'🚫', title:'SUSPENDED — 5+ Reports', msg:'This store has reached the maximum spoiled food reports and is under review.', bar:'bg-red-600' },
   ];
 
   const level = levels.find(l => count >= l.min && count <= l.max) || levels[levels.length-1];
@@ -14293,7 +14334,7 @@ function addSuspendedBadgeToCard(card, post){
   if(isSuspended){
     const badge = document.createElement('div');
     badge.className = 'text-[8px] font-black text-center py-1 bg-red-950/60 text-red-400 border-t border-red-900/40';
-    badge.textContent = '🚫 SUSPENDED — Vendor under review';
+    badge.textContent = '🚫 SUSPENDED — Store under review';
     card.appendChild(badge);
   } else {
     const count = getVendorSpoilCount(post.authorId);
@@ -14514,7 +14555,7 @@ function acceptRiderOrder(orderId){
   if(!a) return;
   a.status = 'accepted'; a.riderId = state.session?.id; a.riderName = state.session?.full_name;
   saveRiderAssignments(assignments);
-  showPopupNotif('✅','Order Accepted!',`Delivery accepted. Head to vendor for pickup.`);
+  showPopupNotif('✅','Order Accepted!',`Delivery accepted. Head to store for pickup.`);
   switchRiderTab('active');
   refreshAvailableOrders();
 }
@@ -14765,7 +14806,7 @@ function applyBalanceVisibility(){
 
     <!-- Delivery note -->
     <div class="flex flex-col gap-1">
-      <label class="label-sm">Note to Vendor (optional)</label>
+      <label class="label-sm">Note to Store (optional)</label>
       <input type="text" id="order-note" placeholder="e.g. Extra spicy, no onions..." class="inp">
     </div>
 
@@ -14778,7 +14819,7 @@ function applyBalanceVisibility(){
 
     <!-- Cancellation note -->
     <div class="bg-amber-950/20 border border-amber-900/30 rounded-xl p-2.5 text-[10px] text-amber-300 leading-relaxed">
-      ⏱️ <strong>Cancellation:</strong> Free within 5 minutes of placing. After 5 mins, vendor approval is required. Escrow fees are non-refundable on cancellation.
+      ⏱️ <strong>Cancellation:</strong> Free within 5 minutes of placing. After 5 mins, store approval is required. Escrow fees are non-refundable on cancellation.
     </div>
 
     <!-- Escrow toggle -->
@@ -14816,7 +14857,7 @@ function applyBalanceVisibility(){
     <div class="flex flex-col items-center gap-2 py-3 border-b border-gray-800">
       <div class="w-16 h-16 rounded-full bg-emerald-900 border-2 border-emerald-500 flex items-center justify-center text-4xl">✅</div>
       <h3 class="text-lg font-black text-white">Order Confirmed!</h3>
-      <p class="text-xs text-gray-400 text-center">Your order has been placed and the vendor has been notified.</p>
+      <p class="text-xs text-gray-400 text-center">Your order has been placed and the store has been notified.</p>
     </div>
 
     <!-- Order ID -->
@@ -14831,7 +14872,7 @@ function applyBalanceVisibility(){
     <!-- Receipt rows -->
     <div class="bg-gray-950 border border-gray-800 rounded-xl p-3 flex flex-col gap-0">
       <div class="receipt-row"><span class="text-gray-400">Item</span><span id="conf-food-name" class="text-white font-bold text-right max-w-[60%] truncate"></span></div>
-      <div class="receipt-row"><span class="text-gray-400">Vendor</span><span id="conf-vendor-name" class="text-white font-bold"></span></div>
+      <div class="receipt-row"><span class="text-gray-400">Store</span><span id="conf-vendor-name" class="text-white font-bold"></span></div>
       <div class="receipt-row"><span class="text-gray-400">Quantity</span><span id="conf-qty" class="text-white font-bold"></span></div>
       <div class="receipt-row"><span class="text-gray-400">Delivery to</span><span id="conf-address" class="text-white font-bold text-right max-w-[55%] text-[11px]"></span></div>
       <div class="receipt-row"><span class="text-gray-400">Payment</span><span id="conf-escrow" class="text-emerald-400 font-black text-[11px]"></span></div>
@@ -14860,7 +14901,7 @@ function applyBalanceVisibility(){
       <div class="bg-gray-950 border border-gray-800 rounded-xl p-3 flex flex-col gap-1.5">
         <div class="flex justify-between text-[10px]"><span class="text-gray-400">Amount in escrow</span><span id="escrow-held-amount" class="text-purple-300 font-black mono">₦0</span></div>
         <div class="flex justify-between text-[10px]"><span class="text-gray-400">Buyer escrow fee</span><span class="text-amber-400 font-black mono" data-esc="fee_buyer">₦45</span></div>
-        <div class="flex justify-between text-[10px] border-t border-gray-800 pt-1.5"><span class="text-gray-300 font-black">Vendor receives on release</span><span id="escrow-vendor-receives" class="text-emerald-400 font-black mono">₦0</span></div>
+        <div class="flex justify-between text-[10px] border-t border-gray-800 pt-1.5"><span class="text-gray-300 font-black">Store receives on release</span><span id="escrow-vendor-receives" class="text-emerald-400 font-black mono">₦0</span></div>
       </div>
 
       <!-- Auto-release countdown -->
@@ -14886,14 +14927,14 @@ function applyBalanceVisibility(){
         <div class="ml-2.5 w-0.5 h-3 bg-gray-700"></div>
         <div id="escrow-step-confirmed" class="flex items-center gap-2 text-[10px]">
           <div id="escrow-step-confirmed-icon" class="w-5 h-5 rounded-full bg-gray-700 border border-gray-600 flex items-center justify-center text-[9px] font-black text-gray-400 flex-shrink-0">3</div>
-          <span id="escrow-step-confirmed-label" class="text-gray-500">You confirm delivery → vendor paid</span>
+          <span id="escrow-step-confirmed-label" class="text-gray-500">You confirm delivery → store paid</span>
         </div>
       </div>
 
       <!-- CONFIRM DELIVERY BUTTON -->
       <div id="escrow-confirm-section">
         <div class="bg-amber-950/30 border border-amber-900/40 rounded-xl p-2.5 text-[10px] text-amber-300 mb-2 leading-relaxed">
-          ✅ Only tap <strong>"Confirm Delivery"</strong> after you have physically received your food and are satisfied. This action releases payment to the vendor and cannot be undone.
+          ✅ Only tap <strong>"Confirm Delivery"</strong> after you have physically received your food and are satisfied. This action releases payment to the store and cannot be undone.
         </div>
         <button id="escrow-confirm-btn" onclick="buyerConfirmDelivery()" class="w-full py-3 rounded-xl text-xs font-black uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-gray-900 transition flex items-center justify-center gap-2">
           ✅ Confirm Delivery & Release Escrow
@@ -14907,7 +14948,7 @@ function applyBalanceVisibility(){
       <div id="escrow-released-section" class="hidden bg-emerald-950/40 border border-emerald-900/60 rounded-xl p-3 text-center">
         <div class="text-lg mb-1">🎉</div>
         <div class="text-xs font-black text-emerald-400">Escrow Released!</div>
-        <div id="escrow-released-msg" class="text-[10px] text-gray-400 mt-0.5">Payment sent to vendor. Thank you!</div>
+        <div id="escrow-released-msg" class="text-[10px] text-gray-400 mt-0.5">Payment sent to store. Thank you!</div>
       </div>
     </div>
 
@@ -15381,7 +15422,7 @@ function applyBalanceVisibility(){
       <input type="text" id="new-collection-name" placeholder="e.g. Favourite Vendors" class="inp">
     </div>
     <div class="flex gap-2 flex-wrap">
-      <button onclick="el('new-collection-name').value='Favourite Vendors'" class="tab-pill">Favourite Vendors</button>
+      <button onclick="el('new-collection-name').value='Favourite Vendors'" class="tab-pill">Favourite Stores</button>
       <button onclick="el('new-collection-name').value='Cheap Eats'" class="tab-pill">Cheap Eats</button>
       <button onclick="el('new-collection-name').value='Try Later'" class="tab-pill">Try Later</button>
     </div>
@@ -15479,7 +15520,7 @@ function applyBalanceVisibility(){
         <!-- Referral link -->
         <div class="bg-indigo-950/30 border border-indigo-900/50 rounded-2xl p-4 flex flex-col gap-3">
           <div class="text-[10px] font-black text-indigo-300 uppercase tracking-wider">🔗 Your Referral Link</div>
-          <div id="ref-link-display" class="bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-[10px] text-gray-300 mono break-all">ememart.ng/ref/loading...</div>
+          <div id="ref-link-display" class="bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-[10px] text-gray-300 mono break-all">ememart.com/ref/loading...</div>
           <div class="grid grid-cols-2 gap-2">
             <button onclick="copyReferralLink()" class="btn-sm-outline text-indigo-400 border-indigo-900/50 text-[9px] py-2">📋 Copy Link</button>
             <button onclick="shareReferralLink()" class="btn-sm-primary text-[9px] py-2">↗️ Share Link</button>
@@ -15562,7 +15603,7 @@ function applyBalanceVisibility(){
       <div class="flex items-center gap-2"><span>📌</span><span>Pinned to the <strong>top of the feed</strong> for all users in your area</span></div>
       <div class="flex items-center gap-2"><span>⭐</span><span>Shows a <strong>"Promoted"</strong> badge on your post</span></div>
       <div class="flex items-center gap-2"><span>👁️</span><span>Up to <strong>10× more views</strong> than unboosted posts</span></div>
-      <div class="flex items-center gap-2"><span>📊</span><span>Boost analytics shown in your Vendor Dashboard</span></div>
+      <div class="flex items-center gap-2"><span>📊</span><span>Boost analytics shown in your Store Dashboard</span></div>
     </div>
 
     <!-- Duration options -->
@@ -15678,7 +15719,7 @@ function applyBalanceVisibility(){
         <span id="ot-status-icon" class="text-3xl flex-shrink-0">⏳</span>
         <div>
           <div id="ot-status-label" class="text-sm font-black text-white">Order Placed</div>
-          <div id="ot-status-desc"  class="text-[10px] text-gray-400 mt-0.5 leading-relaxed">Your order has been sent to the vendor.</div>
+          <div id="ot-status-desc"  class="text-[10px] text-gray-400 mt-0.5 leading-relaxed">Your order has been sent to the store.</div>
           <div id="ot-eta-row" class="hidden mt-1 flex items-center gap-1.5">
             <span class="text-[10px] text-gray-500">Estimated arrival:</span>
             <span id="ot-eta-time" class="text-[10px] font-black text-emerald-400 mono">—</span>
@@ -15704,7 +15745,7 @@ function applyBalanceVisibility(){
         <!-- Rider distance progress bar -->
         <div class="flex flex-col gap-1.5">
           <div class="flex justify-between text-[9px]">
-            <span class="text-gray-500">Vendor</span>
+            <span class="text-gray-500">Store</span>
             <span id="ot-distance-label" class="text-sky-400 font-black">—</span>
             <span class="text-gray-500">You</span>
           </div>
@@ -15719,9 +15760,10 @@ function applyBalanceVisibility(){
       <div class="bg-gray-900 border border-gray-800 rounded-2xl p-4 flex flex-col gap-2">
         <div class="text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1">🍲 Order Details</div>
         <div class="flex justify-between text-[10px]"><span class="text-gray-400">Item</span><span id="ot-food-name" class="text-white font-black truncate max-w-[55%] text-right">—</span></div>
-        <div class="flex justify-between text-[10px]"><span class="text-gray-400">Vendor</span><span id="ot-vendor-name" class="text-white font-bold">—</span></div>
+        <div class="flex justify-between text-[10px]"><span class="text-gray-400">Store</span><span id="ot-vendor-name" class="text-white font-bold">—</span></div>
         <div class="flex justify-between text-[10px]"><span class="text-gray-400">Deliver to</span><span id="ot-delivery-addr" class="text-white font-bold truncate max-w-[55%] text-right">—</span></div>
         <div class="flex justify-between text-[10px]"><span class="text-gray-400">Amount</span><span id="ot-amount" class="text-emerald-400 font-black mono">—</span></div>
+        <div id="ot-chat-row" class="flex gap-2 mt-1"></div>
       </div>
 
       <!-- Timeline history -->
@@ -15868,7 +15910,7 @@ function buyerConfirmDelivery(){
   const c  = el('escrow-step-confirmed-icon');
   const cl = el('escrow-step-confirmed-label');
   if(c){ c.textContent='✓'; c.className='w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center text-[9px] font-black text-gray-900 flex-shrink-0'; }
-  if(cl) cl.textContent = 'You confirmed — vendor has been paid ✅';
+  if(cl) cl.textContent = 'You confirmed — store has been paid ✅';
 
   // Show released state
   el('escrow-confirm-section')?.classList.add('hidden');
@@ -16084,9 +16126,9 @@ function shareGalleryImage(){
   const src = _galleryImages[_galleryIndex];
   if(!src){ showPopupNotif('⚠️','No Image','No image to share.'); return; }
   if(navigator.share){
-    navigator.share({ title:'Ememart Post', text:'Check out this listing on Ememart!', url: 'https://ememart.ng' }).catch(()=>{});
+    navigator.share({ title:'Ememart Post', text:'Check out this listing on Ememart!', url: 'https://ememart.com' }).catch(()=>{});
   } else {
-    navigator.clipboard?.writeText('https://ememart.ng').catch(()=>{});
+    navigator.clipboard?.writeText('https://ememart.com').catch(()=>{});
     showPopupNotif('↗️','Link Copied!','Post link copied to clipboard.');
   }
 }
@@ -16297,7 +16339,7 @@ function renderVendorSpoilWarning(vendorId){
   // Disable order/message buttons for suspended vendors
   if(suspended && msgBtn){
     msgBtn.disabled  = true;
-    msgBtn.textContent = '🚫 Vendor Suspended';
+    msgBtn.textContent = '🚫 Store Suspended';
     msgBtn.className = 'btn-sm-outline flex-1 py-2.5 opacity-50 cursor-not-allowed border-red-900 text-red-400';
   }
 
@@ -16308,11 +16350,11 @@ function renderVendorSpoilWarning(vendorId){
 
   // Color and message based on count
   const levels = [
-    { min:1, max:1, color:'border-amber-900/40 bg-amber-950/20', icon:'⚠️', title:'1 Quality Report', msg:'This vendor has received 1 spoiled food complaint. Proceed with caution.', bar:'bg-amber-500' },
-    { min:2, max:2, color:'border-amber-900/60 bg-amber-950/30', icon:'⚠️', title:'2 Quality Reports', msg:'This vendor has had 2 complaints about food quality.', bar:'bg-amber-500' },
-    { min:3, max:3, color:'border-orange-900/50 bg-orange-950/20', icon:'🔶', title:'3 Quality Reports — Caution', msg:'Multiple complaints received. Consider ordering from another vendor.', bar:'bg-orange-500' },
+    { min:1, max:1, color:'border-amber-900/40 bg-amber-950/20', icon:'⚠️', title:'1 Quality Report', msg:'This store has received 1 spoiled food complaint. Proceed with caution.', bar:'bg-amber-500' },
+    { min:2, max:2, color:'border-amber-900/60 bg-amber-950/30', icon:'⚠️', title:'2 Quality Reports', msg:'This store has had 2 complaints about food quality.', bar:'bg-amber-500' },
+    { min:3, max:3, color:'border-orange-900/50 bg-orange-950/20', icon:'🔶', title:'3 Quality Reports — Caution', msg:'Multiple complaints received. Consider ordering from another store.', bar:'bg-orange-500' },
     { min:4, max:4, color:'border-red-900/50 bg-red-950/20', icon:'🚨', title:'4 Quality Reports — High Risk', msg:'⚠️ 1 more spoiled report will trigger automatic suspension and a ₦10,000 penalty.', bar:'bg-red-500' },
-    { min:5, max:999, color:'border-red-900 bg-red-950/40', icon:'🚫', title:'SUSPENDED — 5+ Reports', msg:'This vendor has reached the maximum spoiled food reports and is under review.', bar:'bg-red-600' },
+    { min:5, max:999, color:'border-red-900 bg-red-950/40', icon:'🚫', title:'SUSPENDED — 5+ Reports', msg:'This store has reached the maximum spoiled food reports and is under review.', bar:'bg-red-600' },
   ];
 
   const level = levels.find(l => count >= l.min && count <= l.max) || levels[levels.length-1];
@@ -16392,7 +16434,7 @@ function openSpoilDetailModal(vendorId){
   const modal = el('spoil-detail-modal'); if(!modal) return;
   const count   = getSpoilCount(vendorId);
   const post    = state.posts.find(p=>p.authorId===vendorId);
-  const name    = post?.authorName||'This Vendor';
+  const name    = post?.authorName||'This Store';
   const isSus   = getSuspendedVendors().includes(vendorId);
   const headEl  = el('sdm-vendor-name');
   const countEl = el('sdm-count');
@@ -16419,7 +16461,7 @@ function openSpoilDetailModal(vendorId){
             n===1?'1-star rating for vendor':
             n===2?'2nd complaint — visible warning on profile':
             n===3?'3rd complaint — Caution badge shown to buyers':
-            n===4?'4th complaint — High Risk warning, vendor alerted':
+            n===4?'4th complaint — High Risk warning, store alerted':
             'Vendor automatically suspended + ₦10,000 penalty'
           }</span>
           ${count>=n?'<span class="text-emerald-400 font-black text-[9px] ml-auto">✓</span>':''}
@@ -16438,13 +16480,13 @@ function openSpoilDetailModal(vendorId){
             </div>
             <span class="text-[9px] font-black ${d.status==='resolved'?'text-emerald-400':d.status==='escalated'?'text-red-400':'text-amber-400'}">${d.status.toUpperCase()}</span>
           </div>`).join('')}
-      </div>` : '<div class="text-[10px] text-gray-500 italic text-center py-3">No formal dispute tickets for this vendor yet.</div>'}
+      </div>` : '<div class="text-[10px] text-gray-500 italic text-center py-3">No formal dispute tickets for this store yet.</div>'}
 
     <!-- Admin actions -->
     ${isSus ? `
       <button onclick="unsuspendVendor('${vendorId}'); el('spoil-detail-modal').classList.add('hidden');" class="w-full mt-3 py-2.5 rounded-xl text-xs font-black text-emerald-400 border border-emerald-900 hover:bg-emerald-950 transition">✅ Lift Suspension (Admin)</button>
     ` : count > 0 ? `
-      <button onclick="suspendVendor('${vendorId}','${name}'); el('spoil-detail-modal').classList.add('hidden'); renderVendorSpoilWarning('${vendorId}');" class="w-full mt-3 py-2.5 rounded-xl text-xs font-black text-red-400 border border-red-900 hover:bg-red-950 transition">🚫 Manually Suspend Vendor (Admin)</button>
+      <button onclick="suspendVendor('${vendorId}','${name}'); el('spoil-detail-modal').classList.add('hidden'); renderVendorSpoilWarning('${vendorId}');" class="w-full mt-3 py-2.5 rounded-xl text-xs font-black text-red-400 border border-red-900 hover:bg-red-950 transition">🚫 Manually Suspend Store (Admin)</button>
     ` : ''}`;
   modal.classList.remove('hidden');
 }
@@ -16454,7 +16496,7 @@ function renderSpoilDetailModal(vendorId){
   const suspended = isVendorSuspended(vendorId);
   const disputes = getDisputes().filter(d => d.vendorId === vendorId && d.reason === 'spoiled_food');
   const post     = state.posts.find(p => p.authorId === vendorId);
-  const vendorName = post?.authorName || 'Unknown Vendor';
+  const vendorName = post?.authorName || 'Unknown Store';
 
   const w = el('spoil-detail-content');
   if(!w) return;
@@ -16492,7 +16534,7 @@ function renderSpoilDetailModal(vendorId){
             n===1?'1-star rating for vendor':
             n===2?'2nd complaint — visible warning on profile':
             n===3?'3rd complaint — Caution badge shown to buyers':
-            n===4?'4th complaint — High Risk warning, vendor alerted':
+            n===4?'4th complaint — High Risk warning, store alerted':
             'Vendor automatically suspended + ₦10,000 penalty'
           }</span>
           ${count>=n?'<span class="text-emerald-400 font-black text-[9px] ml-auto">✓</span>':''}
@@ -16511,13 +16553,13 @@ function renderSpoilDetailModal(vendorId){
             </div>
             <span class="text-[9px] font-black ${d.status==='resolved'?'text-emerald-400':d.status==='escalated'?'text-red-400':'text-amber-400'}">${d.status.toUpperCase()}</span>
           </div>`).join('')}
-      </div>` : '<div class="text-[10px] text-gray-500 italic text-center py-3">No formal dispute tickets for this vendor yet.</div>'}
+      </div>` : '<div class="text-[10px] text-gray-500 italic text-center py-3">No formal dispute tickets for this store yet.</div>'}
 
     <!-- Admin actions -->
     ${suspended ? `
       <button onclick="unsuspendVendor('${vendorId}'); el('spoil-detail-modal').classList.add('hidden');" class="w-full mt-3 py-2.5 rounded-xl text-xs font-black text-emerald-400 border border-emerald-900 hover:bg-emerald-950 transition">✅ Lift Suspension (Admin)</button>
     ` : count > 0 ? `
-      <button onclick="suspendVendor('${vendorId}','${vendorName}'); el('spoil-detail-modal').classList.add('hidden'); renderVendorSpoilWarning('${vendorId}');" class="w-full mt-3 py-2.5 rounded-xl text-xs font-black text-red-400 border border-red-900 hover:bg-red-950 transition">🚫 Manually Suspend Vendor (Admin)</button>
+      <button onclick="suspendVendor('${vendorId}','${vendorName}'); el('spoil-detail-modal').classList.add('hidden'); renderVendorSpoilWarning('${vendorId}');" class="w-full mt-3 py-2.5 rounded-xl text-xs font-black text-red-400 border border-red-900 hover:bg-red-950 transition">🚫 Manually Suspend Store (Admin)</button>
     ` : ''}`;
 }
 
@@ -16986,6 +17028,20 @@ function renderOrderTrackingModal(orderId){
   const vnEl = el('ot-vendor-name');   if(vnEl) vnEl.textContent = record.vendorName;
   const daEl = el('ot-delivery-addr'); if(daEl) daEl.textContent = record.deliveryAddr;
   const amEl = el('ot-amount');        if(amEl) amEl.textContent = `₦${fmt(record.amount)}`;
+  const cr = el('ot-chat-row');
+  if(cr){
+    cr.innerHTML = '';
+    const meId = state.session && state.session.id;
+    const mk = (label, uid, nm) => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'btn-sm-outline flex-1 py-2 text-[10px]'; b.textContent = label;
+      b.onclick = () => { el('order-tracking-modal').classList.add('hidden'); startChat(uid, nm); };
+      cr.appendChild(b);
+    };
+    if(record.sellerId && record.sellerId !== meId) mk('Message store', record.sellerId, record.vendorName);
+    if(record.riderId && record.riderId !== meId) mk('Message rider', record.riderId, 'Rider');
+    if(record.buyerId && record.buyerId !== meId) mk('Message buyer', record.buyerId, 'Buyer');
+  }
 
   // Timeline history
   const tlEl = el('ot-timeline');
@@ -17041,11 +17097,11 @@ function advanceOrderStep(orderId, postId, step){
 
   // Show notification for key milestones
   const notifMap = {
-    accepted   : ['✅','Order Confirmed!',   'Your vendor has accepted your order and is getting started.'],
+    accepted   : ['✅','Order Confirmed!',   'Your store has accepted your order and is getting started.'],
     preparing  : ['👨‍🍳','Being Prepared!',  'Your food is being cooked right now. Won\'t be long!'],
     picked_up  : ['📦','Rider Picked Up!',   `${record.riderName} has collected your food and is on the way!`],
     on_the_way : ['🏍️','On the Way!',        `Your order is ${record.distanceKm}km away. ETA: ${record.etaTime}`],
-    delivered  : ['🎉','Order Delivered!',   'Your food has arrived! Confirm delivery to release payment to vendor.'],
+    delivered  : ['🎉','Order Delivered!',   'Your food has arrived! Confirm delivery to release payment to store.'],
   };
   if(notifMap[step]) pushNotify(...notifMap[step]);
   playNotifSound && playNotifSound();
@@ -17077,7 +17133,7 @@ function renderAvailableOrdersList(){
   available.forEach(a=>{
     const div=document.createElement('div');
     div.className='bg-gray-950 border border-gray-800 rounded-xl p-3 text-xs';
-    div.innerHTML=`<div class="font-black text-white">${a.foodName||'Food Order'}</div><div class="text-gray-400">${a.from||'Vendor'} → ${a.to||'Buyer'}</div><div class="flex justify-between mt-2"><span class="text-emerald-400 font-black">₦${fmt(a.fee||500)}</span><button onclick="acceptRiderOrder('${a.id}')" class="btn-sm-primary text-[10px] py-1 px-3">Accept</button></div>`;
+    div.innerHTML=`<div class="font-black text-white">${a.foodName||'Food Order'}</div><div class="text-gray-400">${a.from||'Store'} → ${a.to||'Buyer'}</div><div class="flex justify-between mt-2"><span class="text-emerald-400 font-black">₦${fmt(a.fee||500)}</span><button onclick="acceptRiderOrder('${a.id}')" class="btn-sm-primary text-[10px] py-1 px-3">Accept</button></div>`;
     w.appendChild(div);
   });
 }
@@ -17095,7 +17151,8 @@ function refreshAvailableOrders(){
           orderId   : o.id,
           postId    : p.id,
           foodName  : p.foodName || 'Food Order',
-          vendorName: p.authorName || 'Vendor',
+          vendorName: p.authorName || 'Store',
+          vendorId  : p.authorId, buyerId : o.buyerId,
           vendorAddr: p.town || 'Lagos',
           buyerAddr : o.deliveryAddress || 'Buyer Location',
           amount    : o.total || 0,
@@ -17190,6 +17247,8 @@ function acceptOrder(orderId, postId, foodName, vendorName, vendorAddr, buyerAdd
     orderId, postId,
     foodName, vendorName, vendorAddr, buyerAddr,
     deliveryFee, orderAmount,
+    vendorId    : (state.posts.find(x=>x.id===postId)||{}).authorId || '',
+    buyerId     : (((state.posts.find(x=>x.id===postId)||{}).orders||[]).find(x=>x.id===orderId)||{}).buyerId || '',
     riderId     : state.session?.id || 'rider',
     riderName   : state.session?.name || 'Rider',
     status      : 'accepted',   // accepted → picked_up → on_the_way → delivered
@@ -17232,7 +17291,7 @@ function renderRiderActiveDeliveries(){
     const card = document.createElement('div');
     card.className = 'bg-gray-950 border border-gray-800 rounded-2xl overflow-hidden';
     const steps = [
-      { key:'accepted',   label:'Accepted',   icon:'✅', desc:'Head to vendor for pickup' },
+      { key:'accepted',   label:'Accepted',   icon:'✅', desc:'Head to store for pickup' },
       { key:'picked_up',  label:'Picked Up',  icon:'📦', desc:'Food collected — heading to buyer' },
       { key:'on_the_way', label:'On the Way', icon:'🏍️', desc:'En route to delivery address' },
       { key:'delivered',  label:'Delivered',  icon:'🎉', desc:'Awaiting buyer confirmation' },
@@ -17643,7 +17702,7 @@ function confirmVendorTierUpgrade(tierKey){
   }
   // Deduct fee
   state.session.balance -= tier.price;
-  addTransaction({ type:'debit', category:'subscription', userId:state.session.id, amount:tier.price, desc:`${tier.name} vendor plan subscription — monthly` });
+  addTransaction({ type:'debit', category:'subscription', userId:state.session.id, amount:tier.price, desc:`${tier.name} store plan subscription — monthly` });
   setVendorTier(tierKey);
   // Save billing record
   const billing = JSON.parse(localStorage.getItem('ememart_vendor_billing')||'[]');
@@ -17730,7 +17789,7 @@ function cancelOrder(postId,orderId){
     syncAccountDisplay();renderBuyerOrders();
     showPopupNotif('✅','Cancelled','Order cancelled free within 5-minute window. Escrow refunded minus fees.');
   } else {
-    showPopupNotif('⚠️','Too Late','5-minute free cancel window has passed. Contact the vendor.');
+    showPopupNotif('⚠️','Too Late','5-minute free cancel window has passed. Contact the store.');
   }
 }
 
@@ -17883,8 +17942,27 @@ function openDisputeFromEscrow(){
 }
 
 function openRiderChat(assignmentId){
-  showPopupNotif('💬','Opening Chat','Chat with vendor/buyer coming soon via the Messages tab.');
-  showPanel('messages');
+  const a = (typeof getRiderAssignments === 'function' ? getRiderAssignments() : []).find(x => x.id === assignmentId);
+  const post = a && state.posts.find(p => p.id === a.postId);
+  const order = post && (post.orders || []).find(o => o.id === a.orderId);
+  const storeId = (a && a.vendorId) || (post && post.authorId) || '';
+  const buyerId = (a && a.buyerId) || (order && order.buyerId) || '';
+  const choices = [];
+  if(storeId) choices.push(['Message store', storeId, (a && a.vendorName) || 'Store']);
+  if(buyerId) choices.push(['Message buyer', buyerId, (order && order.buyerName) || 'Buyer']);
+  if(!choices.length){ navTo('chat'); showPopupNotif('💬','Messages','Open the Messages tab and tap + to find the store or buyer.'); return; }
+  if(choices.length === 1){ startChat(choices[0][1], choices[0][2]); return; }
+  const o = document.createElement('div');
+  o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end';
+  o.onclick = e => { if(e.target === o) o.remove(); };
+  o.innerHTML = '<div class="bg-gray-900 text-white" style="width:100%;border-radius:20px 20px 0 0;padding:18px 16px 28px"><div style="font-weight:900;font-size:15px;margin-bottom:10px">Who do you want to message?</div></div>';
+  choices.forEach(c => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'border border-gray-800 rounded-xl'; b.style.cssText = 'width:100%;padding:12px 14px;margin-top:8px;font-weight:800;font-size:13px;text-align:left';
+    b.textContent = c[0]; b.onclick = () => { o.remove(); startChat(c[1], c[2]); };
+    o.firstChild.appendChild(b);
+  });
+  document.body.appendChild(o);
 }
 
 function openRiderDeliveryConfirm(assignmentId){
@@ -18144,7 +18222,7 @@ function setSearchScope(scope){
 
 function shareReferralLink(){
   if(!state.session){ showPopupNotif('🔐','Sign In','Please sign in first.'); return; }
-  const link = `https://ememart.ng/ref/${state.session.id}`;
+  const link = `https://ememart.com/ref/${state.session.id}`;
   const text = `Join Ememart — Nigeria's hyperlocal marketplace! Order food, hire artisans & pay bills near you. Use my link to sign up and we both benefit: ${link}`;
   if(navigator.share){
     navigator.share({ title:'Join Ememart', text, url:link }).catch(()=>{});
@@ -18159,7 +18237,7 @@ function shareReferralLink(){
 function shareRiderReceipt(assignmentId){
   const a = getRiderAssignments().find(x=>x.id===assignmentId);
   if(!a) return;
-  const text = `╔══════════════════════════════╗\n   EMEMART DELIVERY RECEIPT\n╚══════════════════════════════╝\nAssignment : ${a.id}\n──────────────────────────────\nItem       : ${a.foodName}\nVendor     : ${a.vendorName}\nPickup     : ${a.vendorAddr}\nDelivery   : ${a.buyerAddr}\n──────────────────────────────\nDelivery Fee: ₦${fmt(a.deliveryFee)}\nTip         : ₦${fmt(a.tip||0)}\nTotal Earned: ₦${fmt(a.deliveryFee+(a.tip||0))}\nDate       : ${new Date(a.updatedAt).toLocaleString()}\n──────────────────────────────\nRider: ${a.riderName}\nEmemart Delivery Network · ememart.ng`;
+  const text = `╔══════════════════════════════╗\n   EMEMART DELIVERY RECEIPT\n╚══════════════════════════════╝\nAssignment : ${a.id}\n──────────────────────────────\nItem       : ${a.foodName}\nVendor     : ${a.vendorName}\nPickup     : ${a.vendorAddr}\nDelivery   : ${a.buyerAddr}\n──────────────────────────────\nDelivery Fee: ₦${fmt(a.deliveryFee)}\nTip         : ₦${fmt(a.tip||0)}\nTotal Earned: ₦${fmt(a.deliveryFee+(a.tip||0))}\nDate       : ${new Date(a.updatedAt).toLocaleString()}\n──────────────────────────────\nRider: ${a.riderName}\nEmemart Delivery Network · ememart.com`;
   const modal = el('txn-receipt-modal');
   if(modal){ el('txn-receipt-text-holder').value=text; modal.classList.remove('hidden'); }
 }
@@ -18168,7 +18246,7 @@ function showOrderReceipt(orderId){
   const allOrders=(state.posts||[]).flatMap(p=>(p.orders||[]).map(o=>({...o,postId:p.id,foodName:p.foodName||p.text,authorName:p.authorName})));
   const o=allOrders.find(o=>o.id===orderId);
   if(o&&el('txn-receipt-text-holder')){
-    el('txn-receipt-text-holder').value=`╔══════════════════════════════╗\n       EMEMART ORDER RECEIPT\n╚══════════════════════════════╝\nOrder ID   : ${o.id}\nItem       : ${o.foodName||'—'}\nVendor     : ${o.authorName||'—'}\nAmount     : ₦${fmt(o.total||0)}\nStatus     : ${o.status||'—'}\nDate       : ${new Date(o.ts).toLocaleString()}\n──────────────────────────────\nThank you for using Ememart!\nwww.ememart.ng`;
+    el('txn-receipt-text-holder').value=`╔══════════════════════════════╗\n       EMEMART ORDER RECEIPT\n╚══════════════════════════════╝\nOrder ID   : ${o.id}\nItem       : ${o.foodName||'—'}\nVendor     : ${o.authorName||'—'}\nAmount     : ₦${fmt(o.total||0)}\nStatus     : ${o.status||'—'}\nDate       : ${new Date(o.ts).toLocaleString()}\n──────────────────────────────\nThank you for using Ememart!\nwww.ememart.com`;
   }
 }
 
@@ -18342,7 +18420,7 @@ function verifyPinPress(digit){
     <!-- Header -->
     <div class="px-4 py-3 border-b border-gray-800 flex items-center justify-between flex-shrink-0">
       <div>
-        <h3 class="text-sm font-black text-white">⭐ Vendor Plans</h3>
+        <h3 class="text-sm font-black text-white">⭐ Store Plans</h3>
         <p class="text-[10px] text-gray-400 mt-0.5">Choose a plan that grows your business</p>
       </div>
       <button onclick="document.getElementById('vendor-tier-modal').classList.add('hidden')" class="text-gray-400 text-lg font-black">✕</button>
@@ -18399,7 +18477,7 @@ function verifyPinPress(digit){
       <select id="rc-new-role" class="inp">
         <option value="">Select a type</option>
         <option value="user">User</option>
-        <option value="vendor">Vendor</option>
+        <option value="vendor">Store</option>
         <option value="rider">Rider</option>
         <option value="artisan">Artisan</option>
       </select>
@@ -18420,7 +18498,7 @@ function verifyPinPress(digit){
       <label class="label-sm">What will you post?*</label>
       <select id="pm-role" class="inp">
         <option value="">Choose one</option>
-        <option value="vendor">Vendor – food and drinks</option>
+        <option value="vendor">Store – food and drinks</option>
         <option value="artisan">Artisan – skills and services</option>
         <option value="rider">Rider – delivery and dispatch</option>
       </select>
@@ -18621,7 +18699,7 @@ function verifyPinPress(digit){
       <button onclick="document.getElementById('group-order-modal').classList.add('hidden')" class="text-gray-400 text-lg font-black">✕</button>
     </div>
     <div class="flex flex-col gap-1"><label class="label-sm">Group Name</label><input type="text" id="group-order-name" placeholder="Office Lunch Group" class="inp"></div>
-    <div class="flex flex-col gap-1"><label class="label-sm">Vendor / Food Post</label><select id="group-order-post" class="inp text-xs"></select></div>
+    <div class="flex flex-col gap-1"><label class="label-sm">Store / Food Post</label><select id="group-order-post" class="inp text-xs"></select></div>
     <div id="group-order-members" class="flex flex-col gap-1.5 max-h-32 overflow-y-auto"></div>
     <button onclick="createGroupOrder()" class="btn-primary py-3">👥 Create Group & Copy Link</button>
   </div>
@@ -18703,7 +18781,7 @@ function verifyPinPress(digit){
     </div>
     <div id="escrow-step-c" class="flex items-center gap-2 text-[10px]">
       <div class="w-5 h-5 rounded-full bg-gray-700 border border-gray-600 shrink-0"></div>
-      <span id="escrow-label-c" class="text-gray-500">You confirm → vendor paid</span>
+      <span id="escrow-label-c" class="text-gray-500">You confirm → store paid</span>
     </div>
   </div>
   <div id="disputes-section" class="hidden flex-col gap-2">
@@ -18718,7 +18796,7 @@ function verifyPinPress(digit){
       <h2 class="text-sm font-black text-white">✅ Confirm Delivery</h2>
       <button onclick="el('escrow-confirm-modal').classList.add('hidden')" class="text-gray-400 text-xl">×</button>
     </div>
-    <p class="text-xs text-gray-300">Confirming delivery will release funds to the vendor. Only confirm if you have received your order in good condition.</p>
+    <p class="text-xs text-gray-300">Confirming delivery will release funds to the store. Only confirm if you have received your order in good condition.</p>
     <div class="flex gap-2">
       <button onclick="el('escrow-confirm-modal').classList.add('hidden')" class="flex-1 bg-gray-800 text-white rounded-xl py-3 text-xs font-black">Cancel</button>
       <button onclick="buyerConfirmDelivery(); el('escrow-confirm-modal').classList.add('hidden')" class="flex-1 bg-emerald-500 text-gray-900 rounded-xl py-3 text-xs font-black">Yes, Release Funds</button>
@@ -18786,7 +18864,7 @@ function verifyPinPress(digit){
 <input type="text" id="google-setup-town"  class="hidden inp" placeholder="Town / Area" />
 <select id="google-setup-role" class="hidden inp text-xs">
   <option value="buyer">Buyer</option>
-  <option value="vendor">Vendor</option>
+  <option value="vendor">Store</option>
   <option value="rider">Rider</option>
 </select>
 
@@ -19015,7 +19093,7 @@ window.EMEMART_SHOW_DEMO = true;
         <label class="label-sm">I want to</label>
         <select id="gsetup-role" class="inp text-xs">
           <option value="user">Order food & hire artisans</option>
-          <option value="vendor">Sell food as a vendor</option>
+          <option value="vendor">Sell food as a store</option>
           <option value="rider">Do deliveries as a rider</option>
           <option value="artisan">Offer services as an artisan</option>
         </select>
@@ -19363,7 +19441,7 @@ function requirePin(action, callback){
 <script src="rules.js?v=20261116c"></script>
 <script src="backend.js?v=20261129b"></script>
 <script src="posts-live.js?v=20261122b"></script>
-<script src="orders-live.js?v=20261129c"></script>
+<script src="orders-live.js?v=20261130a"></script>
 <script src="partners-live.js?v=20261118a"></script>
-<script src="notifications-live.js?v=20261116d"></script>
+<script src="notifications-live.js?v=20261130a"></script>
 <script src="support.js?v=20261122a"></script>
