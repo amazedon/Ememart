@@ -1785,6 +1785,27 @@ adminRoutes.put("/admin/settings/escrow", async (c) => {
   return c.json({ ok: true, settings: next });
 });
 
+// ----- subscription and boost prices (editable in the admin Settings tab) -----
+adminRoutes.put("/admin/settings/prices", async (c) => {
+  need(c, "finance");
+  const kobo = z.number().int().min(0).max(100_000_000);
+  const b = await parseBody(c, z.object({
+    vendor_tiers: z.object({ pro: kobo, premium: kobo }).optional(),
+    boost_prices: z.object({ "6": kobo, "12": kobo, "24": kobo, "72": kobo }).optional(),
+  }));
+  const out: Record<string, unknown> = {};
+  for (const key of ["vendor_tiers", "boost_prices"] as const) {
+    const v = b[key]; if (!v) continue;
+    const cur = await getSetting<Record<string, number>>(key);
+    const next = key === "vendor_tiers" ? { free: 0, ...cur, ...v } : { ...cur, ...v };
+    const { error } = await admin.from("app_settings").upsert({ key, value: next, updated_at: new Date().toISOString() });
+    if (error) throw new HttpError(400, error.message);
+    await audit(c.get("uid"), "settings." + key + "_updated", key, { before: cur, after: next });
+    out[key] = next;
+  }
+  return c.json({ ok: true, settings: out });
+});
+
 // ----- wallet funding fees (editable in the admin Settings tab) -----
 adminRoutes.put("/admin/settings/funding_fees", async (c) => {
   need(c, "finance");
