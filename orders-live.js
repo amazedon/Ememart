@@ -51,6 +51,35 @@
     });
   }
   window.applyEscrowText = applyEscrowText;
+
+  // ---- plan and boost prices set in the admin dashboard -------------------------------------
+  async function loadPrices() {
+    try {
+      var r = await window.sb.from('app_settings').select('key,value').in('key', ['vendor_tiers', 'boost_prices']);
+      (r.data || []).forEach(function (x) {
+        var v = x.value || {};
+        if (x.key === 'vendor_tiers' && typeof VENDOR_TIERS !== 'undefined') {
+          ['pro', 'premium'].forEach(function (t) {
+            if (v[t] != null && VENDOR_TIERS[t]) { VENDOR_TIERS[t].price = Math.round(v[t] / 100); VENDOR_TIERS[t].label = naira(v[t]) + '/month'; }
+          });
+        }
+        if (x.key === 'boost_prices') {
+          Array.prototype.forEach.call(document.querySelectorAll('#boost-modal .boost-option'), function (o) {
+            var m = /selectBoostPlan\((\d+),/.exec(o.getAttribute('onclick') || ''); if (!m || v[m[1]] == null) return;
+            var base = Math.round(v[m[1]] / 100);
+            o.setAttribute('onclick', 'selectBoostPlan(' + m[1] + ',' + base + ',this)');
+            var pe = o.querySelector('.boost-price'); if (pe) pe.textContent = '\u20A6' + base.toLocaleString('en-NG');
+            var d = o.querySelector('[id^="boost-pro-discount-"]'); if (d) d.textContent = 'Pro: 50% off \u2192 \u20A6' + Math.floor(base / 2).toLocaleString('en-NG');
+          });
+        }
+      });
+    } catch (e) {}
+  }
+  window.addEventListener('load', function () { setTimeout(loadPrices, 1200); });
+  var _ovt = window.openVendorTierModal;
+  if (typeof _ovt === 'function') window.openVendorTierModal = async function () { await loadPrices(); return _ovt.apply(this, arguments); };
+  var _obm = window.openBoostModal;
+  if (typeof _obm === 'function') window.openBoostModal = async function () { await loadPrices(); return _obm.apply(this, arguments); };
   async function loadEscrowCfg() {
     try {
       var r = await window.sb.from('app_settings').select('value').eq('key', 'escrow').maybeSingle();
