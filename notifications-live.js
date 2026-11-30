@@ -80,7 +80,7 @@
     if (open && !chats[open]) chats[open] = [];
     state.chats = chats;
     state.users = Object.keys(people).map(function (k) { return people[k]; });
-    try { if (open) renderChatMessages(); else renderInbox(); } catch (e) {}
+    try { if (open) { renderChatMessages(); chatMarkSeen(open); } else renderInbox(); updateChatBadge(); } catch (e) {}
   }
   B.reloadChats = loadChats;
 
@@ -97,7 +97,7 @@
       item.className = 'inbox-item flex gap-3 items-center';
       item.innerHTML = '<div class="w-8 h-8 rounded-xl bg-gray-800 text-gray-400 font-bold flex items-center justify-center shrink-0">' + (partner.name[0] || '?') +
         '</div><div class="flex-1 min-w-0"><div class="flex justify-between items-center"><span class="text-xs font-black text-white truncate">' + partner.name +
-        '</span><span class="text-[9px] text-gray-600 mono">' + getTimeAgo(last.ts) + '</span></div><div class="text-[10px] text-gray-400 truncate mt-0.5">' + last.text + '</div></div>';
+        '</span><span class="text-[9px] text-gray-600 mono">' + getTimeAgo(last.ts) + '</span></div><div class="text-[10px] truncate mt-0.5 ' + (chatUnread(pid) ? 'text-white font-black' : 'text-gray-400') + '">' + last.text + '</div></div>' + (chatUnread(pid) ? '<span style="min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#10b981;color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center">' + chatUnread(pid) + '</span>' : '');
       item.onclick = function () { openChatWith(pid, partner.name, partner.role); };
       box.appendChild(item);
     });
@@ -126,11 +126,11 @@
   };
 
   window.msgVendor = async function (vendorId, vendorName) {
-    var u = me(); if (!u) return;
+    var u = me(); if (!u) { toast('🔐', 'Sign in', 'Please sign in to chat.'); return; }
     if (u.id === vendorId) { toast('⚠️', 'Not allowed', 'You cannot message yourself.'); return; }
     await loadPeople([vendorId]);
     var pid = pairId(u.id, vendorId); if (!state.chats[pid]) state.chats[pid] = [];
-    navTo('chat'); openChatWith(pid, vendorName, 'vendor');
+    var pp = people[vendorId] || {}; navTo('chat'); openChatWith(pid, vendorName || pp.name || 'User', pp.role || 'user');
   };
 
   window.sendChatMessage = async function () {
