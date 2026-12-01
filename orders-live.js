@@ -50,12 +50,23 @@
       Array.prototype.forEach.call(document.querySelectorAll('[data-esc="' + p[0] + '"]'), function (n) { n.textContent = p[1]; });
     });
   }
+  var _aet = applyEscrowText;
+  applyEscrowText = function () {
+    _aet();
+    try {
+      var fee = Math.round(CFG.fee_seller / 100);
+      try { ESCROW_FEE_SELLER = fee; ESCROW_FEE_BUYER = Math.round(CFG.fee_buyer / 100); AUTO_RELEASE_MS = CFG.auto_release_hours * 3600000; FIRST_ORDER_DISCOUNT = Math.round((CFG.first_order_discount || 0) / 100); } catch (e3) {}
+      if (typeof VENDOR_TIERS !== 'undefined') Object.keys(VENDOR_TIERS).forEach(function (k) { VENDOR_TIERS[k].escrowFee = fee; VENDOR_TIERS[k].features.escrow = '\u20A6' + fee.toLocaleString('en-NG') + '/order'; });
+      try { renderVendorTierInfo(); } catch (e2) {}
+      var er = E('vendor-escrow-rate'); if (er) er.textContent = '\u20A6' + fee.toLocaleString('en-NG') + ' per order';
+    } catch (e) {}
+  };
   window.applyEscrowText = applyEscrowText;
 
   // ---- plan and boost prices set in the admin dashboard -------------------------------------
   async function loadPrices() {
     try {
-      var r = await window.sb.from('app_settings').select('key,value').in('key', ['vendor_tiers', 'boost_prices']);
+      var r = await window.sb.from('app_settings').select('key,value').in('key', ['vendor_tiers', 'boost_prices', 'rules']);
       (r.data || []).forEach(function (x) {
         var v = x.value || {};
         if (x.key === 'vendor_tiers' && typeof VENDOR_TIERS !== 'undefined') {
@@ -63,13 +74,18 @@
             if (v[t] != null && VENDOR_TIERS[t]) { VENDOR_TIERS[t].price = Math.round(v[t] / 100); VENDOR_TIERS[t].label = naira(v[t]) + '/month'; }
           });
         }
+        if (x.key === 'rules') {
+          window.RULES = { minFund: Math.round((v.min_fund_kobo || 10000) / 100), minWithdraw: Math.round((v.min_withdraw_kobo || 10000) / 100), boostPct: v.boost_discount_pct == null ? 50 : v.boost_discount_pct };
+          var pc = window.RULES.boostPct;
+          if (typeof VENDOR_TIERS !== 'undefined') ['pro', 'premium'].forEach(function (t) { if (VENDOR_TIERS[t]) { VENDOR_TIERS[t].boostDiscount = pc; VENDOR_TIERS[t].features.boost = pc + '% off'; } });
+        }
         if (x.key === 'boost_prices') {
           Array.prototype.forEach.call(document.querySelectorAll('#boost-modal .boost-option'), function (o) {
             var m = /selectBoostPlan\((\d+),/.exec(o.getAttribute('onclick') || ''); if (!m || v[m[1]] == null) return;
             var base = Math.round(v[m[1]] / 100);
             o.setAttribute('onclick', 'selectBoostPlan(' + m[1] + ',' + base + ',this)');
             var pe = o.querySelector('.boost-price'); if (pe) pe.textContent = '\u20A6' + base.toLocaleString('en-NG');
-            var d = o.querySelector('[id^="boost-pro-discount-"]'); if (d) d.textContent = 'Pro: 50% off \u2192 \u20A6' + Math.floor(base / 2).toLocaleString('en-NG');
+            var d = o.querySelector('[id^="boost-pro-discount-"]'); if (d) d.textContent = 'Pro: ' + ((window.RULES || {}).boostPct == null ? 50 : window.RULES.boostPct) + '% off \u2192 \u20A6' + Math.floor(base * (100 - ((window.RULES || {}).boostPct == null ? 50 : window.RULES.boostPct)) / 100).toLocaleString('en-NG');
           });
         }
       });
@@ -263,7 +279,7 @@
     if (o.rider_delivered_at) tl.push({ step: 'delivered', ts: new Date(o.rider_delivered_at).getTime(), note: '' });
     else if (o.delivered_at) tl.push({ step: 'delivered', ts: new Date(o.delivered_at).getTime(), note: '' });
     return {
-      orderId: o.id, sellerId: o.seller_id, buyerId: o.buyer_id, riderId: o.rider_id, currentStep: cur, timeline: tl, etaTime: cur === 'on_the_way' ? 'Arriving soon' : 'Updating live',
+      orderId: o.id, sellerId: o.seller_id, buyerId: o.buyer_id, riderId: o.rider_id, tipKobo: Number(o.tip_kobo || 0), isFood: !!(snap.isFood || snap.type === 'food' || snap.is_food), currentStep: cur, timeline: tl, etaTime: cur === 'on_the_way' ? 'Arriving soon' : 'Updating live',
       riderName: o.rider_id ? 'Your rider' : (o.seller_name || 'Partner'), riderRating: '', distanceKm: '',
       foodName: snap.title || 'Order', vendorName: o.seller_name || '', deliveryAddr: o.delivery_address || '', amount: (o.amount_kobo || 0) / 100
     };
@@ -418,9 +434,11 @@
     if (!/^\d{4}$/.test(v)) { toast('⚠️', 'PIN Required', 'Enter exactly 4 digits.'); return null; }
     return { pin: v };
   }
+  window._askPin = askPin;
   async function refreshMe() {
     try { var s = await window.buildSession(); if (s) { state.session = Object.assign(state.session || {}, s); try { saveState(); } catch (e) {} syncAccountDisplay(); } } catch (e) {}
   }
+  window.refreshWalletNow = function () { return loadWallet(); };
   window.confirmBoost = async function () {
     if (!_boostPostId || !_boostHours) { toast('⚠️', 'Select Plan', 'Please select a boost duration first.'); return; }
     var pin = await askPin('Boost for ' + _boostHours + ' hours'); if (!pin) return;
