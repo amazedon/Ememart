@@ -5192,7 +5192,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         <div>
           <div class="text-[10px] text-gray-400 uppercase font-black tracking-wider">🎖️ Loyalty Points</div>
           <div id="acc-loyalty-pts" class="text-sm font-black text-amber-400 mono">0 pts</div>
-          <div class="text-[9px] text-gray-500 mt-0.5">Earn 1pt/₦100 · Redeem for escrow fees</div>
+          <div class="text-[9px] text-gray-500 mt-0.5"><span data-prog="loy-short">Earn points on every completed order</span></div>
         </div>
         <button onclick="openLoyaltyModal()" class="btn-sm-outline text-amber-400 border-amber-900/50 text-[9px]">Redeem</button>
       </div>
@@ -5616,7 +5616,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         <div class="text-center py-10 flex flex-col items-center gap-2">
           <span class="text-3xl">⚖️</span>
           <p class="text-xs font-black text-gray-400">No disputes filed yet</p>
-          <p class="text-[10px] text-gray-500">If you have a problem with an order, open a ticket and we'll resolve it within 48 hours.</p>
+          <p class="text-[10px] text-gray-500">If you have a problem with an order, open a ticket and we'll resolve it within <span data-sla="resolve">48</span> hours.</p>
           <button onclick="switchDisputeTab('new')" class="btn-sm-primary mt-1 text-[10px]">+ Open a Ticket</button>
         </div>
       </div>
@@ -5644,7 +5644,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
 
       <!-- SLA reminder -->
       <div class="bg-emerald-950/30 border border-emerald-900/40 rounded-xl p-3 text-[10px] text-emerald-300 leading-relaxed">
-        🛡️ <strong>Ememart Dispute SLA:</strong> We acknowledge within <strong>24 hours</strong> and resolve within <strong>48 hours</strong>. Escrow is frozen while the dispute is open.
+        🛡️ <strong>Ememart Dispute SLA:</strong> We acknowledge within <strong><span data-sla="ack">24</span> hours</strong> and resolve within <strong><span data-sla="resolve">48</span> hours</strong>. Escrow is frozen while the dispute is open.
       </div>
 
       <!-- Step 1 — Select Order -->
@@ -5788,7 +5788,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
 <div id="first-order-banner" class="hidden bg-gradient-to-r from-amber-950 to-orange-950 border border-amber-800 rounded-2xl p-3 flex items-center justify-between gap-3 mx-0 mb-0 fade-up">
   <div>
     <div class="text-xs font-black text-amber-300">🎁 First Order Discount!</div>
-    <div class="text-[10px] text-gray-300 mt-0.5">Get <strong class="text-white">₦500 off</strong> your very first order on Ememart</div>
+    <div class="text-[10px] text-gray-300 mt-0.5">Get <strong class="text-white" data-promo-amt="firstorder">₦500</strong><strong class="text-white"> off</strong> your very first order on Ememart</div>
   </div>
   <div class="flex flex-col gap-1 items-end">
     <div class="text-[9px] font-black text-amber-400 bg-amber-950 border border-amber-800 px-2 py-0.5 rounded-lg mono">AUTO-APPLIED</div>
@@ -5818,7 +5818,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       </div>
       <div class="bg-amber-950/30 border border-amber-900/40 rounded-xl p-3 flex gap-3 items-start">
         <span class="text-xl flex-shrink-0">⚠️</span>
-        <div><div class="text-xs font-black text-white">5th Spoiled Food Report</div><div class="text-[10px] text-amber-400 font-black mt-0.5">Refund + Store Suspended</div><div class="text-[10px] text-gray-400 mt-0.5">Store is suspended and pays ₦10,000 penalty to Ememart.</div></div>
+        <div><div class="text-xs font-black text-white" data-prog="q-title">5th Spoiled Food Report</div><div class="text-[10px] text-amber-400 font-black mt-0.5">Refund + Store Suspended</div><div class="text-[10px] text-gray-400 mt-0.5" data-prog="q-penalty">Store is suspended and pays ₦10,000 penalty to Ememart.</div></div>
       </div>
       <div class="bg-gray-900 border border-gray-800 rounded-xl p-3 flex gap-3 items-start">
         <span class="text-xl flex-shrink-0">⏰</span>
@@ -5831,8 +5831,8 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
     </div>
     <div class="bg-gray-950 border border-gray-800 rounded-xl p-3">
       <div class="text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1">Dispute Resolution SLA</div>
-      <div class="flex justify-between text-xs py-1 border-b border-gray-800"><span class="text-gray-400">Acknowledge dispute</span><span class="text-white font-black">Within 24 hours</span></div>
-      <div class="flex justify-between text-xs py-1 border-b border-gray-800"><span class="text-gray-400">Final resolution</span><span class="text-white font-black">Within 48 hours</span></div>
+      <div class="flex justify-between text-xs py-1 border-b border-gray-800"><span class="text-gray-400">Acknowledge dispute</span><span class="text-white font-black">Within <span data-sla="ack">24</span> hours</span></div>
+      <div class="flex justify-between text-xs py-1 border-b border-gray-800"><span class="text-gray-400">Final resolution</span><span class="text-white font-black">Within <span data-sla="resolve">48</span> hours</span></div>
       <div class="flex justify-between text-xs py-1"><span class="text-gray-400">Auto-release (no dispute)</span><span class="text-white font-black">After <span data-esc="release_hours">24</span> hours</span></div>
     </div>
   </div>
@@ -5862,8 +5862,8 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       </label>
       <div id="delivery-proof-preview" class="hidden"><img id="delivery-proof-img" class="w-full h-24 object-cover rounded-xl"></div>
     </div>
-    <!-- Tip option -->
-    <div class="flex flex-col gap-1">
+    <!-- Tip option (the Customer tips the rider from the order page) -->
+    <div class="flex flex-col gap-1 hidden" id="rider-tip-legacy">
       <label class="label-sm">🙏 Add Tip for Rider (optional)</label>
       <div class="flex gap-2">
         <button onclick="setRiderTip(100, this)" class="tip-btn tab-pill">₦100</button>
@@ -7560,7 +7560,7 @@ function buildPostCard(post){
         <div class="bg-red-950/40 border border-red-900/60 p-2.5 rounded-xl flex items-center justify-between gap-2">
           <div>
             <div class="text-[11px] font-black text-red-300">This listing is closed</div>
-            <div class="text-[9px] text-gray-500 mt-0.5">Customers can still message you to ask for a new meal. It is removed 24 hours after posting.</div>
+            <div class="text-[9px] text-gray-500 mt-0.5">Customers can still message you to ask for a new meal. It is removed <span data-ret="food_hours">24</span> hours after posting.</div>
           </div>
           <button onclick="relistPost('${post.id}')" class="btn-sm-primary bg-amber-500 hover:bg-amber-400 text-gray-900 whitespace-nowrap text-[9px]">🔄 Relist</button>
         </div>`;
@@ -8485,7 +8485,7 @@ function buildReceiptHTML(){
   <div class="row"><span class="label">Balance</span><span class="value">${balance}</span></div>
   <div class="row"><span class="label">Date</span><span class="value">${time}</span></div>
   <hr class="divider">
-  <div class="footer">Thank you for ordering on Ememart!<br>help@ememart.com · www.ememart.com</div>
+  <div class="footer">Thank you for ordering on Ememart!<br>${(window.EMEMART_SUPPORT||{}).email||'help@ememart.com'} · www.ememart.com</div>
 </div></body></html>`;
 }
 
@@ -9120,7 +9120,8 @@ function copyVirtualAccountNumber(){
 async function confirmDeposit(){
   if(!state.session){ showPopupNotif('🔐','Sign In','Please sign in first.'); return; }
   const amt = parseFloat(el('dep-amount').value) || 0;
-  if(!amt || amt < 100){ showPopupNotif('⚠️','Min Amount','Minimum funding is ₦100.'); return; }
+  const _minF = (window.RULES&&window.RULES.minFund)||100;
+  if(!amt || amt < _minF){ showPopupNotif('⚠️','Min Amount','Minimum funding is ₦'+_minF.toLocaleString()+'.'); return; }
   if(typeof window.fundWallet !== 'function'){ showPopupNotif('❌','Not ready','Payments are not connected yet.'); return; }
 
   const btn = el('dep-confirm-btn');
@@ -9460,7 +9461,7 @@ function acknowledgeDispute(ticketId){
   if(!t||t.status!=='open') return;
   t.status = 'acknowledged';
   t.updatedAt = Date.now();
-  t.messages.push({ from:'agent', text:'✅ Your dispute has been acknowledged by our team. We are reviewing the evidence and will provide a resolution within 48 hours of filing.', ts: Date.now() });
+  t.messages.push({ from:'agent', text:'✅ Your dispute has been acknowledged by our team. We are reviewing the evidence and will provide a resolution within '+((window.PROGRAMS&&PROGRAMS.disputes&&PROGRAMS.disputes.resolve_hours)||48)+' hours of filing.', ts: Date.now() });
   saveDisputes(disputes);
   renderDisputeTickets();
   showPopupNotif('👁️','Dispute Acknowledged',`Ticket ${ticketId} — Our team is now reviewing your case.`);
@@ -9506,7 +9507,7 @@ function renderDisputeTickets(){
     w.innerHTML = `<div class="text-center py-10 flex flex-col items-center gap-2">
       <span class="text-3xl">⚖️</span>
       <p class="text-xs font-black text-gray-400">${_disputeFilter==='all'?'No disputes filed yet':'No tickets with this status'}</p>
-      <p class="text-[10px] text-gray-500">If you have a problem with an order, open a ticket and we'll resolve it within 48 hours.</p>
+      <p class="text-[10px] text-gray-500">If you have a problem with an order, open a ticket and we'll resolve it within <span data-sla="resolve">48</span> hours.</p>
       <button onclick="switchDisputeTab('new')" class="btn-sm-primary mt-1 text-[10px]">+ Open a Ticket</button>
     </div>`;
     return;
@@ -10418,7 +10419,8 @@ async function processWithdrawal(){
   if(!bank_code){ showPopupNotif('⚠️','Select Bank','Please select your bank.'); return; }
   if(!account_no || account_no.length !== 10){ showPopupNotif('⚠️','Invalid Account','Enter a valid 10-digit account number.'); return; }
   if(!account_name){ showPopupNotif('⚠️','Account Name Required','Enter the bank and 10-digit account number and wait for the account name to appear.'); return; }
-  if(!amount || amount < 100){ showPopupNotif('⚠️','Invalid Amount','Minimum withdrawal is ₦100.'); return; }
+  const _minW = (window.RULES&&window.RULES.minWithdraw)||100;
+  if(!amount || amount < _minW){ showPopupNotif('⚠️','Invalid Amount','Minimum withdrawal is ₦'+_minW.toLocaleString()+'.'); return; }
 
   if(isPinSet() && !window._bioPayload){
     if(!pin){ showPopupNotif('⚠️','PIN Required','Enter your transaction PIN or use your fingerprint.'); return; }
@@ -12701,10 +12703,11 @@ function initRiderDashboard(){
 // ============================================================
 
 const ESCROW_KEY    = 'ememart_escrow_v1';
-const ESCROW_FEE_BUYER  = 45;
-const ESCROW_FEE_SELLER = 90;
-const AUTO_RELEASE_MS   = 48 * 60 * 60 * 1000; // 48 hours
-const FIRST_ORDER_DISCOUNT = 500;
+// These four are only starting values. In the live app they are replaced by what is set in the admin dashboard (see orders-live.js).
+let ESCROW_FEE_BUYER  = 45;
+let ESCROW_FEE_SELLER = 90;
+let AUTO_RELEASE_MS   = 48 * 60 * 60 * 1000;
+let FIRST_ORDER_DISCOUNT = 500;
 // Promotions come from the admin dashboard. Everything is off until switched on there.
 window.PROMO = { depositBonus: null, firstOrder: 0 };
 async function loadPromos(){
@@ -12728,6 +12731,8 @@ function applyPromoUI(){
     document.querySelectorAll('[data-promo-text="deposit-tile"]').forEach(e => e.innerHTML = 'Your first deposit of <strong class="text-white">' + n(P.depositBonus.min) + '+</strong> earns a <strong class="text-emerald-400">' + n(P.depositBonus.bonus) + ' bonus</strong>');
     document.querySelectorAll('[data-promo-text="deposit-modal"]').forEach(e => e.innerHTML = '<strong>Welcome bonus:</strong> your first deposit of ' + n(P.depositBonus.min) + '+ earns ' + n(P.depositBonus.bonus) + ' extra.');
   }
+  document.querySelectorAll('[data-promo-amt="firstorder"]').forEach(e => { if(P.firstOrder > 0) e.textContent = n(P.firstOrder); });
+  if(P.depositBonus) document.querySelectorAll('[data-promo-text="cashback-deposit"]').forEach(e => e.textContent = n(P.depositBonus.bonus) + ' bonus on your first deposit of ' + n(P.depositBonus.min) + '+');
   if(P.firstOrder > 0) document.querySelectorAll('[data-promo-text="firstorder"]').forEach(e => e.innerHTML = 'Your <strong class="text-white">' + n(P.firstOrder) + ' first order discount</strong> is waiting. Order anything from the Feed to claim it');
 }
 setTimeout(loadPromos, 1500);
@@ -12900,8 +12905,8 @@ function applyFirstOrderDiscount(order){
   if(!(window.PROMO && window.PROMO.firstOrder > 0)) return;
   if(localStorage.getItem('ememart_first_order_dismissed')) return;
   if(!order) return;
-  order.total = Math.max(0, (order.total||0) - FIRST_ORDER_DISCOUNT);
-  showPopupNotif('🎉','First Order Discount!',`₦${fmt(FIRST_ORDER_DISCOUNT)} discount applied to your first order!`);
+  order.total = Math.max(0, (order.total||0) - window.PROMO.firstOrder);
+  showPopupNotif('🎉','First Order Discount!',`₦${fmt(window.PROMO.firstOrder)} discount applied to your first order!`);
 }
 function checkFirstOrderDiscount(){
   if(!state.session || !(window.PROMO && window.PROMO.firstOrder > 0)) return;
@@ -14289,8 +14294,8 @@ function showSpoilWarningOnProfile(vendorId){
     { min:1, max:1, color:'border-amber-900/40 bg-amber-950/20', icon:'⚠️', title:'1 Quality Report', msg:'This store has received 1 spoiled food complaint. Proceed with caution.', bar:'bg-amber-500' },
     { min:2, max:2, color:'border-amber-900/60 bg-amber-950/30', icon:'⚠️', title:'2 Quality Reports', msg:'This store has had 2 complaints about food quality.', bar:'bg-amber-500' },
     { min:3, max:3, color:'border-orange-900/50 bg-orange-950/20', icon:'🔶', title:'3 Quality Reports — Caution', msg:'Multiple complaints received. Consider ordering from another store.', bar:'bg-orange-500' },
-    { min:4, max:4, color:'border-red-900/50 bg-red-950/20', icon:'🚨', title:'4 Quality Reports — High Risk', msg:'⚠️ 1 more spoiled report will trigger automatic suspension and a ₦10,000 penalty.', bar:'bg-red-500' },
-    { min:5, max:999, color:'border-red-900 bg-red-950/40', icon:'🚫', title:'SUSPENDED — 5+ Reports', msg:'This store has reached the maximum spoiled food reports and is under review.', bar:'bg-red-600' },
+    { min:4, max:4, color:'border-red-900/50 bg-red-950/20', icon:'🚨', title:'4 Quality Reports — High Risk', msg:'⚠️ 1 more spoiled report will trigger automatic suspension and a '+window.QPEN()+' penalty.', bar:'bg-red-500' },
+    { min:5, max:999, color:'border-red-900 bg-red-950/40', icon:'🚫', title:'SUSPENDED — '+window.QLIM()+'+ Reports', msg:'This store has reached the maximum spoiled food reports and is under review.', bar:'bg-red-600' },
   ];
 
   const level = levels.find(l => count >= l.min && count <= l.max) || levels[levels.length-1];
@@ -14312,7 +14317,7 @@ function showSpoilWarningOnProfile(vendorId){
     <div class="flex flex-col gap-1">
       <div class="flex justify-between text-[9px]">
         <span class="text-gray-500">Spoil reports</span>
-        <span class="font-black ${count >= 5 ? 'text-red-400' : count >= 4 ? 'text-orange-400' : 'text-amber-400'}">${count} / 5</span>
+        <span class="font-black ${count >= window.QLIM() ? 'text-red-400' : count >= window.QLIM()-1 ? 'text-orange-400' : 'text-amber-400'}">${count} / ${window.QLIM()}</span>
       </div>
       <div class="h-1.5 bg-gray-800 rounded-full overflow-hidden">
         <div class="h-full ${level.bar} rounded-full transition-all duration-500" style="width:${pct}%"></div>
@@ -15315,11 +15320,11 @@ function applyBalanceVisibility(){
     <div class="bg-amber-950/30 border border-amber-900/50 rounded-xl p-4 flex flex-col items-center gap-2">
       <div class="text-4xl font-black text-amber-400 mono" id="loyalty-pts-big">0</div>
       <div class="text-xs text-gray-400">Points available</div>
-      <div class="text-[10px] text-amber-300">100 pts = ₦50 off escrow fee</div>
+      <div class="text-[10px] text-amber-300" data-prog="loy-rate">100 pts = ₦50 in your wallet</div>
     </div>
     <div class="flex flex-col gap-1">
       <div class="text-xs font-black text-gray-400 mb-2">How to earn points</div>
-      <div class="text-[10px] text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-3 leading-relaxed">Earn <strong class="text-white">1 point for every ₦100</strong> spent on orders. Points can only be redeemed for escrow fees (not VTU, bills, or betting). Points never expire.</div>
+      <div class="text-[10px] text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-3 leading-relaxed" data-prog="loy-about">Earn points on every completed order and redeem them for wallet credit. Points never expire.</div>
     </div>
     <div class="flex flex-col gap-1">
       <label class="label-sm">Points to redeem (100 pts min)</label>
@@ -15490,9 +15495,9 @@ function applyBalanceVisibility(){
         <!-- How cashback works -->
         <div class="bg-gray-900 border border-gray-800 rounded-xl p-3 flex flex-col gap-2">
           <div class="text-[10px] font-black text-white">How Cashback Works</div>
-          <div class="flex items-center gap-2 text-[10px] text-gray-400">
+          <div data-promo="deposit" class="hidden flex items-center gap-2 text-[10px] text-gray-400">
             <span class="text-emerald-400 font-black w-6 text-center flex-shrink-0">🎁</span>
-            <span>₦100 bonus on first deposit of ₦1,000+</span>
+            <span data-promo-text="cashback-deposit">Bonus on your first deposit</span>
           </div>
           <div class="flex items-center gap-2 text-[10px] text-gray-400">
             <span class="text-emerald-400 font-black w-6 text-center flex-shrink-0">⚡</span>
@@ -15552,14 +15557,14 @@ function applyBalanceVisibility(){
           </div>
           <div class="flex items-start gap-2.5 text-[10px]">
             <div class="w-5 h-5 rounded-full bg-indigo-500 flex items-center justify-center text-[9px] font-black text-white flex-shrink-0">2</div>
-            <span class="text-gray-400">Friend signs up and deposits ₦1,000 or more</span>
+            <span class="text-gray-400" data-prog="ref-step2">Friend signs up and deposits ₦1,000 or more</span>
           </div>
           <div class="flex items-start gap-2.5 text-[10px]">
             <div class="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center text-[9px] font-black text-white flex-shrink-0">3</div>
-            <span class="text-gray-400"><strong class="text-white">You earn ₦500</strong> instantly credited to your wallet</span>
+            <span class="text-gray-400" data-prog="ref-step3"><strong class="text-white">You earn a reward</strong> instantly credited to your wallet</span>
           </div>
           <div class="bg-amber-950/30 border border-amber-900/40 rounded-xl p-2 text-[9px] text-amber-300 mt-1">
-            💡 No limit on referrals. Refer 10 friends = ₦5,000 in your wallet!
+            <span data-prog="ref-tip">💡 No limit on referrals.</span>
           </div>
         </div>
 
@@ -15764,6 +15769,7 @@ function applyBalanceVisibility(){
         <div class="flex justify-between text-[10px]"><span class="text-gray-400">Deliver to</span><span id="ot-delivery-addr" class="text-white font-bold truncate max-w-[55%] text-right">—</span></div>
         <div class="flex justify-between text-[10px]"><span class="text-gray-400">Amount</span><span id="ot-amount" class="text-emerald-400 font-black mono">—</span></div>
         <div id="ot-chat-row" class="flex gap-2 mt-1"></div>
+        <div id="ot-extra-row" class="flex flex-col gap-2 mt-1"></div>
       </div>
 
       <!-- Timeline history -->
@@ -16353,8 +16359,8 @@ function renderVendorSpoilWarning(vendorId){
     { min:1, max:1, color:'border-amber-900/40 bg-amber-950/20', icon:'⚠️', title:'1 Quality Report', msg:'This store has received 1 spoiled food complaint. Proceed with caution.', bar:'bg-amber-500' },
     { min:2, max:2, color:'border-amber-900/60 bg-amber-950/30', icon:'⚠️', title:'2 Quality Reports', msg:'This store has had 2 complaints about food quality.', bar:'bg-amber-500' },
     { min:3, max:3, color:'border-orange-900/50 bg-orange-950/20', icon:'🔶', title:'3 Quality Reports — Caution', msg:'Multiple complaints received. Consider ordering from another store.', bar:'bg-orange-500' },
-    { min:4, max:4, color:'border-red-900/50 bg-red-950/20', icon:'🚨', title:'4 Quality Reports — High Risk', msg:'⚠️ 1 more spoiled report will trigger automatic suspension and a ₦10,000 penalty.', bar:'bg-red-500' },
-    { min:5, max:999, color:'border-red-900 bg-red-950/40', icon:'🚫', title:'SUSPENDED — 5+ Reports', msg:'This store has reached the maximum spoiled food reports and is under review.', bar:'bg-red-600' },
+    { min:4, max:4, color:'border-red-900/50 bg-red-950/20', icon:'🚨', title:'4 Quality Reports — High Risk', msg:'⚠️ 1 more spoiled report will trigger automatic suspension and a '+window.QPEN()+' penalty.', bar:'bg-red-500' },
+    { min:5, max:999, color:'border-red-900 bg-red-950/40', icon:'🚫', title:'SUSPENDED — '+window.QLIM()+'+ Reports', msg:'This store has reached the maximum spoiled food reports and is under review.', bar:'bg-red-600' },
   ];
 
   const level = levels.find(l => count >= l.min && count <= l.max) || levels[levels.length-1];
@@ -16376,7 +16382,7 @@ function renderVendorSpoilWarning(vendorId){
     <div class="flex flex-col gap-1">
       <div class="flex justify-between text-[9px]">
         <span class="text-gray-500">Spoil reports</span>
-        <span class="font-black ${count >= 5 ? 'text-red-400' : count >= 4 ? 'text-orange-400' : 'text-amber-400'}">${count} / 5</span>
+        <span class="font-black ${count >= window.QLIM() ? 'text-red-400' : count >= window.QLIM()-1 ? 'text-orange-400' : 'text-amber-400'}">${count} / ${window.QLIM()}</span>
       </div>
       <div class="h-1.5 bg-gray-800 rounded-full overflow-hidden">
         <div class="h-full ${level.bar} rounded-full transition-all duration-500" style="width:${pct}%"></div>
@@ -16403,7 +16409,7 @@ function renderSpoilLog(){
     const vendorName = post?.authorName || vendorId;
     const isSuspended = suspended.includes(vendorId);
     const pct        = Math.min(100, (count/5)*100);
-    const barColor   = count >= 5 ? 'bg-red-500' : count >= 4 ? 'bg-orange-500' : 'bg-amber-500';
+    const barColor   = count >= window.QLIM() ? 'bg-red-500' : count >= window.QLIM()-1 ? 'bg-orange-500' : 'bg-amber-500';
 
     const div = document.createElement('div');
     div.className = `bg-gray-950 border ${isSuspended?'border-red-900/50':'border-gray-800'} rounded-xl p-3 flex flex-col gap-2`;
@@ -16462,7 +16468,7 @@ function openSpoilDetailModal(vendorId){
             n===2?'2nd complaint — visible warning on profile':
             n===3?'3rd complaint — Caution badge shown to buyers':
             n===4?'4th complaint — High Risk warning, store alerted':
-            'Vendor automatically suspended + ₦10,000 penalty'
+            'Vendor automatically suspended + '+window.QPEN()+' penalty'
           }</span>
           ${count>=n?'<span class="text-emerald-400 font-black text-[9px] ml-auto">✓</span>':''}
         </div>`).join('')}
@@ -16515,7 +16521,7 @@ function renderSpoilDetailModal(vendorId){
     <div class="bg-gray-950 border border-gray-800 rounded-xl p-3 mb-3">
       <div class="flex justify-between items-center mb-2">
         <span class="text-[10px] font-black text-gray-400 uppercase tracking-wider">Report Count</span>
-        <span class="text-2xl font-black ${count>=5?'text-red-400':count>=4?'text-orange-400':'text-amber-400'} mono">${count} / 5</span>
+        <span class="text-2xl font-black ${count>=5?'text-red-400':count>=4?'text-orange-400':'text-amber-400'} mono">${count} / ${window.QLIM()}</span>
       </div>
       <div class="h-2.5 bg-gray-800 rounded-full overflow-hidden mb-1.5">
         <div class="h-full ${count>=5?'bg-red-500':count>=4?'bg-orange-500':'bg-amber-500'} rounded-full transition-all" style="width:${pct}%"></div>
@@ -16535,7 +16541,7 @@ function renderSpoilDetailModal(vendorId){
             n===2?'2nd complaint — visible warning on profile':
             n===3?'3rd complaint — Caution badge shown to buyers':
             n===4?'4th complaint — High Risk warning, store alerted':
-            'Vendor automatically suspended + ₦10,000 penalty'
+            'Vendor automatically suspended + '+window.QPEN()+' penalty'
           }</span>
           ${count>=n?'<span class="text-emerald-400 font-black text-[9px] ml-auto">✓</span>':''}
         </div>`).join('')}
@@ -17895,7 +17901,9 @@ function dismissPWABanner(){
 function escalateToWhatsApp(){
   const uid=state.session?.id||'Guest';
   const msg=encodeURIComponent(`Hello Ememart Support!\n\nUser ID: ${uid}\nIssue: ${el('support-msg-inp')?.value||'General inquiry'}`);
-  window.open(`https://wa.me/2349000000000?text=${msg}`,'_blank');
+  const wa = ((window.EMEMART_SUPPORT||{}).whatsapp||'').replace(/\D/g,'');
+  if(wa.length < 8){ showPopupNotif('💬','Use live chat','Tap Help Centre to chat with our team, or email us.'); return; }
+  window.open(`https://wa.me/${wa}?text=${msg}`,'_blank');
   showPopupNotif('💬','Escalating...','Opening WhatsApp with your issue pre-filled.');
 }
 
@@ -18160,7 +18168,8 @@ function removeUploadedImg(idx){
 function selectBoostPlan(hours, baseFee, btn){
   _boostHours = hours;
   const isPro = state.session?.vendorTier === 'pro' || state.session?.vendorTier === 'premium';
-  _boostFee   = isPro ? Math.floor(baseFee * 0.5) : baseFee;
+  const _bp = (window.RULES && window.RULES.boostPct != null) ? window.RULES.boostPct : 50;
+  _boostFee   = isPro ? Math.floor(baseFee * (100 - _bp) / 100) : baseFee;
 
   document.querySelectorAll('.boost-option').forEach(b => b.classList.remove('selected'));
   btn.classList.add('selected');
@@ -18175,7 +18184,7 @@ function selectBoostPlan(hours, baseFee, btn){
   const balEl  = el('boost-summary-balance');
   const revEl  = el('boost-summary-revenue');
   if(durEl) durEl.textContent = hours < 24 ? `${hours} Hours` : `${hours/24} Day${hours/24>1?'s':''}`;
-  if(feeEl) feeEl.textContent = `₦${fmt(_boostFee)}${isPro?' (Pro 50% off)':''}`;
+  if(feeEl) feeEl.textContent = `₦${fmt(_boostFee)}${isPro?' (Pro '+_bp+'% off)':''}`;
   if(balEl){ balEl.textContent = `₦${fmt(Math.max(0, balAfter))}`; balEl.className = `font-black mono text-[10px] ${balAfter < 0 ? 'text-red-400' : 'text-white'}`; }
   if(revEl) revEl.textContent = `₦${fmt(_boostFee)} → Ememart`;
 
@@ -18998,6 +19007,10 @@ window.openFullHub=function(){
   window.scrollTo(0,0);
 };
 </script>
+<script>
+window.QLIM=function(){ return (window.PROGRAMS&&PROGRAMS.quality&&PROGRAMS.quality.suspend_after)||5; };
+window.QPEN=function(){ var k=(window.PROGRAMS&&PROGRAMS.quality&&PROGRAMS.quality.penalty_kobo); return '₦'+Math.round((k==null?1000000:k)/100).toLocaleString('en-NG'); };
+</script>
 <script id="demo-posts">
 /* ===========================================================================
    SAMPLE POSTS  -  FOR LOOKING AT THE DESIGN ONLY
@@ -19268,7 +19281,7 @@ function autoReleaseEscrow(orderId){
   rec.status='auto_released'; rec.releasedAt=Date.now();
   saveEscrowRecords(records);
   if(typeof releaseEscrow==='function') releaseEscrow(rec.postId,orderId);
-  showPopupNotif('⏰','Escrow Auto-Released',`₦${fmt(rec.vendorAmount)} auto-released to ${rec.vendorName} after 48 hours.`);
+  showPopupNotif('⏰','Escrow Auto-Released',`₦${fmt(rec.vendorAmount)} auto-released to ${rec.vendorName} after ${Math.round(AUTO_RELEASE_MS/3600000)} hours.`);
 }
 
 function showPinSetupPrompt(required){
@@ -19387,7 +19400,7 @@ function requirePin(action, callback){
     c.textAlign='right'; c.fillStyle='#111827'; c.font='700 13px '+F; c.fillText(r.no||'—',right,y);
     y+=44; c.textAlign='center'; c.fillStyle='#9ca3af'; c.font='500 12px '+F;
     c.fillText('Automated receipt from Ememart. Keep it as proof of this transaction.',W/2,y);
-    c.fillText('Need help? help@ememart.com  ·  www.ememart.com',W/2,y+20);
+    c.fillText('Need help? '+((window.EMEMART_SUPPORT||{}).email||'help@ememart.com')+'  ·  www.ememart.com',W/2,y+20);
     return cv;
   }
   function plain(r){
@@ -19461,7 +19474,8 @@ function requirePin(action, callback){
 <script src="rules.js?v=20261116c"></script>
 <script src="backend.js?v=20261129b"></script>
 <script src="posts-live.js?v=20261122b"></script>
-<script src="orders-live.js?v=20261130b"></script>
+<script src="orders-live.js?v=20261201d"></script>
+<script src="programs-live.js?v=20261201a"></script>
 <script src="partners-live.js?v=20261118a"></script>
 <script src="notifications-live.js?v=20261130a"></script>
-<script src="support.js?v=20261122a"></script>
+<script src="support.js?v=20261201a"></script>
