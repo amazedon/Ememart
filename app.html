@@ -5175,7 +5175,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
           <span class="text-lg">💰</span>
           <div class="text-sm font-black text-white">Finance Hub</div>
         </div>
-        <button onclick="showPanel('finance')" class="btn-sm-outline text-[9px]">Full Hub →</button>
+        <button type="button" onclick="openFullHub()" class="btn-sm-outline text-[9px]">Full Hub →</button>
       </div>
       <div class="grid grid-cols-4 gap-2">
         <button onclick="doDeposit()" class="bg-emerald-950/50 border border-emerald-900/60 rounded-xl py-2.5 flex flex-col items-center gap-1 text-[9px] font-black text-emerald-400 uppercase tracking-wider hover:bg-emerald-950 transition"><span class="text-lg">💳</span>Fund</button>
@@ -18985,6 +18985,18 @@ input.sr-only.peer:checked+div::after{transform:translateX(16px)!important}
     w._accWrapped=true; window[n]=w; }
   window.addEventListener('load',function(){ setTimeout(function(){ wrap('showPanel'); wrap('navTo'); },1500); });
 })();
+</script>
+<script>
+window.openFullHub=function(){
+  try{ var pg=document.getElementById('acc-page'); if(pg&&pg.classList.contains('open')&&window.closeAccPage) window.closeAccPage(true); }catch(e){}
+  document.body.style.overflow='';
+  if(!(typeof state!=="undefined"&&state.session)){ try{ showPopupNotif('🔐','Sign In Required','Please sign in to open your finance hub.'); navTo('auth'); }catch(e){} return; }
+  try{ showPanel('finance'); }catch(e){}
+  var p=document.getElementById('finance-panel');
+  if(p&&!p.classList.contains('active')){ document.querySelectorAll('.panel').forEach(function(x){x.classList.remove('active');}); p.classList.add('active'); }
+  try{ syncAccountDisplay(); }catch(e){}
+  window.scrollTo(0,0);
+};
 </script>
 <script id="demo-posts">
 /* ===========================================================================
