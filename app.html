@@ -6549,7 +6549,11 @@ function bioLockEl(){
     + '<div style="font-size:20px;font-weight:900">Ememart is locked</div>'
     + '<div id="bio-lock-msg" class="text-gray-400" style="font-size:13px;max-width:280px">Use your fingerprint to open the app.</div>'
     + '<button type="button" id="bio-lock-go" class="btn-primary" style="max-width:300px;width:100%" onclick="bioUnlock()">Unlock with fingerprint</button>'
-    + '<button type="button" class="text-gray-400" style="font-size:12px;font-weight:800;background:none;border:0;padding:8px" onclick="bioLockSignOut()">Sign out and use password</button>';
+    + '<button type="button" id="bio-lock-pwbtn" class="text-gray-400" style="font-size:13px;font-weight:800;background:none;border:0;padding:8px" onclick="bioLockPwToggle()">Use password instead</button>'
+    + '<div id="bio-lock-pw" style="display:none;width:100%;max-width:300px;flex-direction:column;gap:8px">'
+    + '<input id="bio-lock-pwin" type="password" autocomplete="current-password" placeholder="Your password" class="bg-gray-900 border border-gray-800 text-white" style="width:100%;border-radius:12px;padding:12px 14px;font-size:14px" onkeydown="if(event.key===\'Enter\')bioLockPwGo()">'
+    + '<button type="button" id="bio-lock-pwgo" class="btn-primary" style="width:100%" onclick="bioLockPwGo()">Unlock with password</button></div>'
+    + '<button type="button" class="text-gray-400" style="font-size:13px;font-weight:800;background:none;border:0;padding:8px" onclick="bioLockSignOut()">Switch account</button>';
   document.body.appendChild(n);
   const ic = n.querySelector('#bio-lock-ic'); if(ic && window.BIO_ICON) ic.innerHTML = window.BIO_ICON.replace('width="18" height="18"','width="34" height="34"');
   return n;
@@ -6572,6 +6576,27 @@ async function bioUnlock(){
     if(msg) msg.textContent = r.cancelled ? 'Fingerprint cancelled. Tap the button to try again.' : (r.message || 'Fingerprint did not work.');
     if(!Bio.enabled()){ bioLockHide(); }   // the server says fingerprint is no longer on for this account
   } finally { _bioLockBusy = false; }
+}
+function bioLockPwToggle(){
+  const b = document.getElementById('bio-lock-pw'); if(!b) return;
+  const open = b.style.display === 'none'; b.style.display = open ? 'flex' : 'none';
+  if(open){ setTimeout(function(){ const i = document.getElementById('bio-lock-pwin'); if(i) i.focus(); }, 50); }
+}
+async function bioLockPwGo(){
+  const inp = document.getElementById('bio-lock-pwin'), msg = document.getElementById('bio-lock-msg'), btn = document.getElementById('bio-lock-pwgo');
+  const pw = inp ? inp.value : ''; if(!pw){ if(msg) msg.textContent = 'Enter your password.'; return; }
+  let email = (state.session && state.session.email) || '';
+  try{ if(!email && window.sb){ const u = await window.sb.auth.getUser(); email = u && u.data && u.data.user ? u.data.user.email : ''; } }catch(e){}
+  if(!email){ if(msg) msg.textContent = 'Please use Switch account to sign in again.'; return; }
+  if(btn){ btn.disabled = true; btn.textContent = 'Checking...'; }
+  try{
+    const r = await window.sb.auth.signInWithPassword({ email: email, password: pw });
+    if(r && r.error){ if(msg) msg.textContent = 'That password is not correct. Try again.'; return; }
+    if(inp) inp.value = '';
+    const b = document.getElementById('bio-lock-pw'); if(b) b.style.display = 'none';
+    bioLockHide();
+  }catch(e){ if(msg) msg.textContent = 'Connection failed. Check your internet and try again.'; }
+  finally{ if(btn){ btn.disabled = false; btn.textContent = 'Unlock with password'; } }
 }
 async function bioLockSignOut(){
   bioLockHide();
