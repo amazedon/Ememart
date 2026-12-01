@@ -244,12 +244,18 @@ VIEWS.users = function () {
       return '<tr><td>' + esc(u.full_name) + (u.verified ? ' <span class="ok">✔ verified</span>' : '') + '</td><td class="mute">' + esc(u.email) + '<br>' + esc(u.phone) + '</td><td>' + esc(u.role) + '<br><span class="mute">' + esc(u.tier) + '</span></td>' +
         '<td class="' + (u.status === 'active' ? 'ok' : 'bad') + '">' + esc(u.status) + '</td><td><div class="row">' +
         (u.status === 'active' ? '<button class="btn bad" data-s="suspended" data-id="' + esc(u.id) + '">Suspend</button>' : '<button class="btn ok" data-s="active" data-id="' + esc(u.id) + '">Restore</button>') +
-        (u.verified ? '<button class="btn" data-rv="1" data-id="' + esc(u.id) + '">Remove tick</button>' : '') + '</div></td></tr>';
+        (u.verified ? '<button class="btn" data-rv="1" data-id="' + esc(u.id) + '">Remove tick</button>' : '') + '<button class="btn" data-em="1" data-cur="' + esc(u.email) + '" data-id="' + esc(u.id) + '">Change email</button></div></td></tr>';
     }).join('') + '</table>';
   }
   $('ugo').onclick = go; $('uq').onkeydown = function (e) { if (e.key === 'Enter') go(); };
   $('view').onclick = async function (e) {
     var b = e.target.closest('button[data-id]'); if (!b) return;
+    if (b.dataset.em) {
+      var ne = await ask('New sign-in email for this user (now: ' + b.dataset.cur + '):'); if (!ne) return;
+      var why2 = await ask('Reason for the change (kept in the audit log):'); if (!why2) return;
+      var z2 = await api('PUT', '/admin/users/' + b.dataset.id + '/email', { email: ne.trim(), reason: why2 });
+      if (!z2._ok) return say(z2._err); say('Email changed to ' + z2.email + '. The user can sign in with it now.'); return go();
+    }
     if (b.dataset.rv) {
       var why = await ask('Reason for removing the blue tick:'); if (!why) return;
       var y = await api('POST', '/admin/users/' + b.dataset.id + '/revoke-verification', { reason: why });
@@ -460,7 +466,7 @@ VIEWS.settings = async function () {
   var wl = {}, rl = {};
   try { var r2 = await sb.from('app_settings').select('key,value').in('key', ['wallet_limits', 'rules']); (r2.data || []).forEach(function (x) { if (x.key === 'wallet_limits') wl = x.value || {}; else rl = x.value || {}; }); } catch (e) {}
   function nb(attr, label, v, def) { return '<label style="display:inline-block;margin:0 14px 10px 0">' + label + '<br><input ' + attr + ' type="number" min="0" step="any" value="' + (v == null ? def : Number(v) / 100) + '" style="width:140px"></label>'; }
-  function wlBox(t, title) { var c = wl[t] || {}; return '<h4 style="margin:10px 0 6px">' + title + '</h4>' + nb('data-wl="' + t + '.max_balance"', 'Highest wallet balance (naira)', c.max_balance, 100000) + nb('data-wl="' + t + '.daily_funding"', 'Most added in a day (naira)', c.daily_funding, 50000) + nb('data-wl="' + t + '.daily_withdrawal"', 'Most withdrawn in a day (naira)', c.daily_withdrawal, 20000); }
+  function wlBox(t, title) { var c = wl[t] || {}; return '<h4 style="margin:10px 0 6px">' + title + '</h4>' + nb('data-wl="' + t + '.max_balance"', 'Highest wallet balance (naira)', c.max_balance, 100000) + nb('data-wl="' + t + '.daily_funding"', 'Most added in a day (naira)', c.daily_funding, 50000) + nb('data-wl="' + t + '.daily_withdrawal"', 'Most withdrawn in a day (naira)', c.daily_withdrawal, 10000) + nb('data-wl="' + t + '.daily_spend"', 'Most spent in a day on orders, boosts, plans and transfers (naira)', c.daily_spend, 10000); }
   var wbx = document.createElement('div'); wbx.className = 'card'; wbx.style.marginTop = '14px';
   wbx.innerHTML = '<h3>Wallet limits and rules</h3><p class="mute">Applies to every wallet straight away. Verified means the blue tick.</p>' +
     wlBox('unverified', 'Accounts without the blue tick') + wlBox('verified', 'Verified accounts') +
