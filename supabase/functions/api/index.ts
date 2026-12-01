@@ -479,6 +479,26 @@ export async function last24hSum(uid: string, kinds: string[]): Promise<number> 
   return (data ?? []).reduce((s: number, r: any) => s + Number(r.amount_kobo), 0);
 }
 
+// Money a person spent today (orders, bookings, boosts, plans, VTU, transfers and tips), less refunds. Limit is set in the admin dashboard.
+export async function assertDailySpend(p: { id: string; verified: boolean }, amountKobo: number) {
+  const lim = (await getSetting("wallet_limits"))[p.verified ? "verified" : "unverified"];
+  const cap = Number(lim?.daily_spend ?? 1_000_000);
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const { data } = await admin.from("ledger_entries").select("amount_kobo, kind, meta")
+    .eq("user_id", p.id).gte("created_at", since)
+    .in("kind", ["escrow_hold", "escrow_refund", "boost", "tier", "vtu", "vtu_refund", "adjustment"]);
+  let spent = 0;
+  for (const r of data ?? []) {
+    const reason = (r.meta as { reason?: string } | null)?.reason;
+    if (r.kind === "adjustment" && reason !== "transfer" && reason !== "tip") continue;
+    spent -= Number(r.amount_kobo);
+  }
+  if (spent + amountKobo > cap) {
+    const left = Math.max(0, cap - spent);
+    throw new HttpError(400, `Daily spending limit reached. You can spend ${money(left)} more in the next 24 hours.`);
+  }
+}
+
 export const pinSchema = z.string().regex(/^\d{4,6}$/, "PIN must be 4-6 digits");
 
 export const me = newRouter();
@@ -1485,6 +1505,7 @@ orders.post("/orders", async (c) => {
   if (post.type === "booking") throw new HttpError(400, "Use /bookings for pre-orders");
   if (post.extra && post.extra.qty !== undefined && Number(post.extra.qty) < b.quantity) throw new HttpError(400, "Not enough portions left");
   const unit = post.extra?.flashSale && post.extra?.flashPrice ? Math.round(Number(post.extra.flashPrice) * 100) : Number(post.price_kobo);
+  await assertDailySpend(p, unit * b.quantity + b.delivery_fee_kobo);
   const id = await placeFor(p.id, post, b.quantity, unit * b.quantity + b.delivery_fee_kobo, { delivery_fee_kobo: b.delivery_fee_kobo },
     { delivery_fee_kobo: b.delivery_fee_kobo, address: b.address, note: b.note });
   const { data: bal } = await admin.from("wallets").select("balance_kobo").eq("user_id", p.id).single();
@@ -1653,6 +1674,7 @@ orders.post("/bookings", async (c) => {
   const total = Number(post.price_kobo) * b.quantity;
   const depositPct = Math.min(100, Math.max(0, Number(post.booking_meta?.deposit_pct ?? 30)));
   const deposit = b.pay === "full" ? total : Math.max(1, Math.floor((total * depositPct) / 100));
+  await assertDailySpend(p, deposit);
   const orderId = await placeFor(p.id, post, b.quantity, deposit, { booking: true, total_kobo: total, event_at: b.event_at });
   const { data, error } = await admin.from("bookings").insert({
     post_id: post.id, vendor_snapshot: { title: post.title, price_kobo: post.price_kobo },
@@ -1713,6 +1735,7 @@ market.post("/boosts", async (c) => {
   const base = prices[String(b.hours)];
   const price = base && (p.tier === "pro" || p.tier === "premium") ? Math.floor(base * (100 - (await getRules()).boost_discount_pct) / 100) : base;
   if (!price) throw new HttpError(400, `Choose one of: ${Object.keys(prices).join(", ")} hours`);
+  await assertDailySpend(p, price);
   const { data: post } = await admin.from("posts").select("id, author_id, promoted_until").eq("id", b.post_id).maybeSingle();
   if (!post || post.author_id !== p.id) throw new HttpError(404, "Post not found");
   const id = crypto.randomUUID();
@@ -1736,6 +1759,7 @@ market.post("/tier", async (c) => {
   }
   await confirmWithPinOrBio(p, b);
   const price = (await getSetting<Record<string, number>>("vendor_tiers"))[b.tier];
+  await assertDailySpend(p, price);
   const id = crypto.randomUUID();
   const { error } = await admin.rpc("ledger_post", { p_user: p.id, p_amount: -price, p_kind: "tier", p_ref: b.tier, p_idem: `tier:${id}` });
   if (error) throw new HttpError(400, "Insufficient wallet balance");
@@ -1798,7 +1822,7 @@ adminRoutes.put("/admin/settings/escrow", async (c) => {
 adminRoutes.put("/admin/settings/wallet_limits", async (c) => {
   need(c, "finance");
   const kobo = z.number().int().min(0).max(10_000_000_000);
-  const tier = z.object({ max_balance: kobo, daily_funding: kobo, daily_withdrawal: kobo });
+  const tier = z.object({ max_balance: kobo, daily_funding: kobo, daily_withdrawal: kobo, daily_spend: kobo });
   const b = await parseBody(c, z.object({ unverified: tier, verified: tier }));
   const cur = await getSetting("wallet_limits");
   const { error } = await admin.from("app_settings").upsert({ key: "wallet_limits", value: b, updated_at: new Date().toISOString() });
@@ -2096,6 +2120,24 @@ adminRoutes.get("/admin/users", async (c) => {
   if (q) query = query.or(`full_name.ilike.%${q}%,phone.ilike.%${q}%,email.ilike.%${q}%`);
   const { data } = await query;
   return c.json({ users: data ?? [] });
+});
+// change a user's sign-in email (people cannot change it themselves). Super admin only.
+adminRoutes.put("/admin/users/:id/email", async (c) => {
+  need(c, "super");
+  const b = await parseBody(c, z.object({ email: z.string().trim().toLowerCase().email().max(200), reason: z.string().trim().min(3).max(300) }));
+  const id = c.req.param("id");
+  const { data: before } = await admin.from("profiles").select("email").eq("id", id).maybeSingle();
+  if (!before) throw new HttpError(404, "User not found");
+  if (before.email?.toLowerCase() === b.email) throw new HttpError(400, "That is already their email");
+  const { data: taken } = await admin.from("profiles").select("id").ilike("email", b.email).neq("id", id).maybeSingle();
+  if (taken) throw new HttpError(409, "Another account already uses that email");
+  const { error } = await admin.auth.admin.updateUserById(id, { email: b.email, email_confirm: true });
+  if (error) throw new HttpError(400, error.message);
+  const { error: e2 } = await admin.from("profiles").update({ email: b.email }).eq("id", id);
+  if (e2) throw new HttpError(500, "Sign-in email changed but the profile copy failed: " + e2.message);
+  await notify(id, "account_status", "Email changed", "Your Ememart sign-in email was changed by our support team. Use the new email to sign in.", {});
+  await audit(c.get("uid"), "user.email_changed", id, { from: before.email, to: b.email, reason: b.reason });
+  return c.json({ ok: true, email: b.email });
 });
 adminRoutes.post("/admin/users/:id/status", async (c) => {
   need(c, "users");
@@ -2617,6 +2659,7 @@ extras.post("/orders/:id/tip", async (c) => {
   if (!o.rider_id) throw new HttpError(400, "This order had no rider");
   if (!(o.delivery_status === "delivered" || o.status === "delivered" || o.status === "released")) throw new HttpError(400, "You can tip once the order is delivered");
   if (Number(o.tip_kobo) > 0) throw new HttpError(400, "You already tipped for this order");
+  await assertDailySpend(p, b.amount_kobo);
   await confirmWithPinOrBio(p, b);
   const { data, error } = await admin.rpc("wallet_transfer", { p_from: p.id, p_to: o.rider_id, p_amount: b.amount_kobo, p_idem: `tip:${o.id}`, p_reason: "tip" });
   rpcErr(error);
@@ -2640,6 +2683,7 @@ extras.post("/wallet/transfer", async (c) => {
   if (!to) throw new HttpError(404, "We could not find that person. Check the account ID, email or phone number.");
   if (to.id === p.id) throw new HttpError(400, "You cannot send money to yourself");
   if (to.status !== "active") throw new HttpError(400, "That account cannot receive money right now");
+  await assertDailySpend(p, b.amount_kobo);
   await confirmWithPinOrBio(p, b);
   const id = crypto.randomUUID();
   const { data, error } = await admin.rpc("wallet_transfer", { p_from: p.id, p_to: to.id, p_amount: b.amount_kobo, p_idem: `xfer:${id}`, p_reason: "transfer" });
