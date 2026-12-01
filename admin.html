@@ -456,6 +456,73 @@ VIEWS.settings = async function () {
     alert(x._ok ? 'Saved. The new prices are live.' : x._err);
   };
 
+  // wallet limits and rules
+  var wl = {}, rl = {};
+  try { var r2 = await sb.from('app_settings').select('key,value').in('key', ['wallet_limits', 'rules']); (r2.data || []).forEach(function (x) { if (x.key === 'wallet_limits') wl = x.value || {}; else rl = x.value || {}; }); } catch (e) {}
+  function nb(attr, label, v, def) { return '<label style="display:inline-block;margin:0 14px 10px 0">' + label + '<br><input ' + attr + ' type="number" min="0" step="any" value="' + (v == null ? def : Number(v) / 100) + '" style="width:140px"></label>'; }
+  function wlBox(t, title) { var c = wl[t] || {}; return '<h4 style="margin:10px 0 6px">' + title + '</h4>' + nb('data-wl="' + t + '.max_balance"', 'Highest wallet balance (naira)', c.max_balance, 100000) + nb('data-wl="' + t + '.daily_funding"', 'Most added in a day (naira)', c.daily_funding, 50000) + nb('data-wl="' + t + '.daily_withdrawal"', 'Most withdrawn in a day (naira)', c.daily_withdrawal, 20000); }
+  var wbx = document.createElement('div'); wbx.className = 'card'; wbx.style.marginTop = '14px';
+  wbx.innerHTML = '<h3>Wallet limits and rules</h3><p class="mute">Applies to every wallet straight away. Verified means the blue tick.</p>' +
+    wlBox('unverified', 'Accounts without the blue tick') + wlBox('verified', 'Verified accounts') +
+    '<h4 style="margin:10px 0 6px">Smallest amounts and discounts</h4>' +
+    nb('data-rl="min_fund_kobo"', 'Smallest amount to add (naira)', rl.min_fund_kobo, 100) + nb('data-rl="min_withdraw_kobo"', 'Smallest withdrawal (naira)', rl.min_withdraw_kobo, 100) +
+    '<label style="display:inline-block;margin:0 14px 10px 0">Boost discount for Pro and Premium (%)<br><input data-rl="boost_discount_pct" data-pct="1" type="number" min="0" max="100" step="1" value="' + (rl.boost_discount_pct == null ? 50 : rl.boost_discount_pct) + '" style="width:140px"></label>' +
+    '<div><button class="btn ok" id="wl-save">Save limits and rules</button></div>';
+  document.querySelector('#st-save').closest('.card').insertAdjacentElement('afterend', wbx);
+  $('wl-save').onclick = async function () {
+    var lim = { unverified: {}, verified: {} }, rules = {}, bad = false;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-wl]'), function (i) { var k = i.dataset.wl.split('.'); if (i.value === '') { bad = true; return; } lim[k[0]][k[1]] = Math.round(Number(i.value) * 100); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-rl]'), function (i) { if (i.value === '') { bad = true; return; } rules[i.dataset.rl] = i.dataset.pct ? Math.round(Number(i.value)) : Math.round(Number(i.value) * 100); });
+    if (bad) { alert('Fill in every box.'); return; }
+    var a = await api('PUT', '/admin/settings/wallet_limits', lim);
+    if (!a._ok) { alert(a._err); return; }
+    var b2 = await api('PUT', '/admin/settings/rules', rules);
+    alert(b2._ok ? 'Saved. These apply straight away.' : b2._err);
+  };
+
+  // referral, points, tips, reports, dispute times, food expiry
+  var pg = {};
+  try { var r3 = await sb.from('app_settings').select('key,value').in('key', ['referral', 'loyalty', 'tips', 'quality', 'disputes', 'retention', 'rules']); (r3.data || []).forEach(function (x) { pg[x.key] = x.value || {}; }); } catch (e) {}
+  function g(k, f, d) { var v = (pg[k] || {})[f]; return v == null ? d : v; }
+  function nv(attr, label, v, d, div) { return '<label style="display:inline-block;margin:0 14px 10px 0">' + label + '<br><input ' + attr + ' type="number" min="0" step="any" value="' + (v == null ? d : (div ? Number(v) / div : v)) + '" style="width:140px"></label>'; }
+  function sw(id, label, on) { return '<label style="display:block;margin:0 0 10px"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '> ' + label + '</label>'; }
+  var gbx = document.createElement('div'); gbx.className = 'card'; gbx.style.marginTop = '14px';
+  gbx.innerHTML = '<h3>Referrals, points, tips and food reports</h3><p class="mute">Money amounts are in naira. Changes apply straight away. Referral rewards and points are paid from Ememart, so switch them on only when you are ready.</p>' +
+    '<h4 style="margin:12px 0 6px">Referral reward</h4>' + sw('pg-ref-on', 'Pay referral rewards', g('referral', 'enabled', false)) +
+    nv('id="pg-ref-reward"', 'Reward for the person who invites (naira)', g('referral', 'reward_kobo'), 500, 100) + nv('id="pg-ref-min"', 'Friend must add at least (naira)', g('referral', 'min_deposit_kobo'), 1000, 100) +
+    '<h4 style="margin:12px 0 6px">Loyalty points</h4>' + sw('pg-loy-on', 'Give and redeem points', g('loyalty', 'enabled', false)) +
+    nv('id="pg-loy-spend"', 'Customer earns 1 point for every (naira) spent', g('loyalty', 'spend_kobo_per_point'), 100, 100) + nv('id="pg-loy-pts"', 'Points needed to redeem', g('loyalty', 'redeem_points'), 100) + nv('id="pg-loy-val"', 'Wallet credit for that many points (naira)', g('loyalty', 'redeem_kobo'), 50, 100) +
+    '<h4 style="margin:12px 0 6px">Rider tips</h4>' + sw('pg-tip-on', 'Let Customers tip riders', g('tips', 'enabled', true)) +
+    '<label style="display:block;margin:0 0 10px">Tip buttons (naira, separated by commas, up to 6)<br><input id="pg-tip-amts" value="' + esc((g('tips', 'amounts_kobo', [10000, 20000, 50000]) || []).map(function (k) { return k / 100; }).join(', ')) + '" style="width:260px"></label>' +
+    '<h4 style="margin:12px 0 6px">Spoiled food reports</h4>' + sw('pg-q-on', 'Suspend Stores after too many reports', g('quality', 'enabled', true)) +
+    nv('id="pg-q-n"', 'Suspend a Store after this many reports', g('quality', 'suspend_after'), 5) + nv('id="pg-q-pen"', 'Penalty taken from the Store wallet (naira)', g('quality', 'penalty_kobo'), 10000, 100) +
+    '<h4 style="margin:12px 0 6px">Dispute times shown in the app</h4>' +
+    nv('id="pg-d-ack"', 'We acknowledge within (hours)', g('disputes', 'ack_hours'), 24) + nv('id="pg-d-res"', 'We resolve within (hours)', g('disputes', 'resolve_hours'), 48) +
+    '<h4 style="margin:12px 0 6px">How long food stays on the app</h4>' +
+    nv('id="pg-r-open"', 'Food can be ordered for (hours)', g('retention', 'food_open_hours'), 8) + nv('id="pg-r-food"', 'Food is removed after (hours)', g('retention', 'food_hours'), 24) + nv('id="pg-r-post"', 'Other posts are removed after (days)', g('retention', 'post_days'), 30) +
+    '<h4 style="margin:12px 0 6px">Sending money between users</h4>' +
+    nv('id="pg-min-xfer"', 'Smallest transfer (naira)', (pg.rules || {}).min_transfer_kobo, 100, 100) +
+    '<div><button class="btn ok" id="pg-save">Save all</button></div>';
+  document.querySelector('#st-save').closest('.card').insertAdjacentElement('afterend', gbx);
+  $('pg-save').onclick = async function () {
+    function nn(id) { return Number($(id).value); }
+    var amts = $('pg-tip-amts').value.split(',').map(function (x) { return Math.round(Number(x.trim()) * 100); }).filter(function (x) { return x > 0; });
+    if (!amts.length || amts.some(function (x) { return x < 1000; })) { alert('Tip buttons: use amounts of at least 10 naira, for example 100, 200, 500.'); return; }
+    var body = {
+      referral: { enabled: $('pg-ref-on').checked, reward_kobo: Math.round(nn('pg-ref-reward') * 100), min_deposit_kobo: Math.round(nn('pg-ref-min') * 100) },
+      loyalty: { enabled: $('pg-loy-on').checked, spend_kobo_per_point: Math.round(nn('pg-loy-spend') * 100), redeem_points: Math.round(nn('pg-loy-pts')), redeem_kobo: Math.round(nn('pg-loy-val') * 100) },
+      tips: { enabled: $('pg-tip-on').checked, amounts_kobo: amts.slice(0, 6) },
+      quality: { enabled: $('pg-q-on').checked, suspend_after: Math.round(nn('pg-q-n')), penalty_kobo: Math.round(nn('pg-q-pen') * 100) },
+      disputes: { ack_hours: Math.round(nn('pg-d-ack')), resolve_hours: Math.round(nn('pg-d-res')) },
+      retention: { food_open_hours: Math.round(nn('pg-r-open')), food_hours: Math.round(nn('pg-r-food')), post_days: Math.round(nn('pg-r-post')) }
+    };
+    var x = await api('PUT', '/admin/settings/programs', body);
+    if (!x._ok) { alert(x._err); return; }
+    var cur = Object.assign({}, window._rulesNow || {});
+    var rr = await api('PUT', '/admin/settings/rules', { min_fund_kobo: Math.round(Number((document.querySelector('[data-rl="min_fund_kobo"]') || {}).value || 1) * 100), min_withdraw_kobo: Math.round(Number((document.querySelector('[data-rl="min_withdraw_kobo"]') || {}).value || 1) * 100), boost_discount_pct: Math.round(Number((document.querySelector('[data-rl="boost_discount_pct"]') || {}).value || 50)), min_transfer_kobo: Math.round(nn('pg-min-xfer') * 100) });
+    alert(rr._ok ? 'Saved. These apply straight away.' : rr._err);
+  };
+
   // promotions: all off until switched on here
   var pr = {};
   try { var prr = await sb.from('app_settings').select('value').eq('key', 'promos').maybeSingle(); pr = (prr.data && prr.data.value) || {}; } catch (e) {}
