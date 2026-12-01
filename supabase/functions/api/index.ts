@@ -347,6 +347,11 @@ export async function getSetting<T = any>(key: string): Promise<T> {
   return data.value as T;
 }
 
+// Rules that the admin can change. Missing values fall back to these.
+export async function getRules() {
+  const { data } = await admin.from("app_settings").select("value").eq("key", "rules").maybeSingle();
+  return { min_fund_kobo: 10_000, min_withdraw_kobo: 10_000, min_transfer_kobo: 10_000, boost_discount_pct: 50, ...((data?.value as Record<string, number>) ?? {}) };
+}
 
 // ===== Fingerprint (WebAuthn) =====
 const RP_ID = () => Deno.env.get("WEBAUTHN_RP_ID") ?? "ememart.com";
@@ -1291,7 +1296,9 @@ wallet.post("/wallet/va", async (c) => {
 wallet.post("/wallet/fund", async (c) => {
   const p = c.get("profile");
   if (p.country !== "NG") throw new HttpError(403, "Wallet funding is only available in Nigeria for now");
-  const { amount_kobo } = await parseBody(c, z.object({ amount_kobo: z.number().int().min(10_000).max(100_000_000) }));
+  const { amount_kobo } = await parseBody(c, z.object({ amount_kobo: z.number().int().min(1).max(100_000_000) }));
+  const rules = await getRules();
+  if (amount_kobo < rules.min_fund_kobo) throw new HttpError(400, `The smallest amount you can add is ${money(rules.min_fund_kobo)}`);
   const lim = (await getSetting("wallet_limits"))[tierOf(p.verified)];
   const { data: w } = await admin.from("wallets").select("balance_kobo").eq("user_id", p.id).single();
   if (Number(w?.balance_kobo ?? 0) + amount_kobo > lim.max_balance) throw new HttpError(400, "This would exceed your maximum wallet balance. Verify your account to raise it.");
@@ -1365,9 +1372,11 @@ wallet.post("/wallet/withdraw", async (c) => {
   const p = c.get("profile");
   if (p.country !== "NG") throw new HttpError(403, "Withdrawals are only available in Nigeria for now");
   const b = await parseBody(c, z.object({
-    amount_kobo: z.number().int().min(10_000), bank_code: z.string().regex(/^\d{6}$/),
+    amount_kobo: z.number().int().min(1), bank_code: z.string().regex(/^\d{6}$/),
     account_number: z.string().regex(/^\d{10}$/), pin: pinSchema.optional(), bio: bioSchema.optional(),
   }));
+  const rules = await getRules();
+  if (b.amount_kobo < rules.min_withdraw_kobo) throw new HttpError(400, `The smallest withdrawal is ${money(rules.min_withdraw_kobo)}`);
   await confirmWithPinOrBio(p, b);
   const lim = (await getSetting("wallet_limits"))[tierOf(p.verified)];
   const netOut = -(await last24hSum(p.id, ["withdrawal", "withdrawal_reversal"]));
@@ -1702,7 +1711,7 @@ market.post("/boosts", async (c) => {
   await confirmWithPinOrBio(p, b);
   const prices = await getSetting<Record<string, number>>("boost_prices");
   const base = prices[String(b.hours)];
-  const price = base && (p.tier === "pro" || p.tier === "premium") ? Math.floor(base / 2) : base;
+  const price = base && (p.tier === "pro" || p.tier === "premium") ? Math.floor(base * (100 - (await getRules()).boost_discount_pct) / 100) : base;
   if (!price) throw new HttpError(400, `Choose one of: ${Object.keys(prices).join(", ")} hours`);
   const { data: post } = await admin.from("posts").select("id, author_id, promoted_until").eq("id", b.post_id).maybeSingle();
   if (!post || post.author_id !== p.id) throw new HttpError(404, "Post not found");
@@ -1783,6 +1792,33 @@ adminRoutes.put("/admin/settings/escrow", async (c) => {
   if (error) throw new HttpError(400, error.message);
   await audit(c.get("uid"), "settings.escrow_updated", "escrow", { before: cur, after: next });
   return c.json({ ok: true, settings: next });
+});
+
+// ----- wallet limits and rules (editable in the admin Settings tab) -----
+adminRoutes.put("/admin/settings/wallet_limits", async (c) => {
+  need(c, "finance");
+  const kobo = z.number().int().min(0).max(10_000_000_000);
+  const tier = z.object({ max_balance: kobo, daily_funding: kobo, daily_withdrawal: kobo });
+  const b = await parseBody(c, z.object({ unverified: tier, verified: tier }));
+  const cur = await getSetting("wallet_limits");
+  const { error } = await admin.from("app_settings").upsert({ key: "wallet_limits", value: b, updated_at: new Date().toISOString() });
+  if (error) throw new HttpError(400, error.message);
+  await audit(c.get("uid"), "settings.wallet_limits_updated", "wallet_limits", { before: cur, after: b });
+  return c.json({ ok: true, settings: b });
+});
+adminRoutes.put("/admin/settings/rules", async (c) => {
+  need(c, "finance");
+  const b = await parseBody(c, z.object({
+    min_fund_kobo: z.number().int().min(100).max(100_000_000), min_withdraw_kobo: z.number().int().min(100).max(100_000_000),
+    min_transfer_kobo: z.number().int().min(100).max(100_000_000).optional(),
+    boost_discount_pct: z.number().int().min(0).max(100),
+  }));
+  const cur = await getRules();
+  const nextRules = { ...cur, ...b };
+  const { error } = await admin.from("app_settings").upsert({ key: "rules", value: nextRules, updated_at: new Date().toISOString() });
+  if (error) throw new HttpError(400, error.message);
+  await audit(c.get("uid"), "settings.rules_updated", "rules", { before: cur, after: nextRules });
+  return c.json({ ok: true, settings: nextRules });
 });
 
 // ----- subscription and boost prices (editable in the admin Settings tab) -----
@@ -2521,6 +2557,133 @@ function deliveryCodeText(code: string, who: string): string {
   return `Your order is on the way. Your delivery code is ${code}. Give it to the ${who} only when you have your order in your hands. Entering it releases the payment right away.`;
 }
 
+// ===== Referrals, loyalty points, tips, transfers, spoiled-food reports =====
+export const extras = newRouter();
+const rpcErr = (e: { message: string } | null) => {
+  if (!e) return;
+  const m = e.message || "";
+  if (/violates check|balance_kobo|wallets_/i.test(m)) throw new HttpError(400, "Insufficient wallet balance");
+  throw new HttpError(400, m.replace(/^.*?exception:?\s*/i, "") || "Something went wrong");
+};
+
+// who invited me, how many friends, and what I earned
+extras.get("/referral/me", async (c) => {
+  const p = c.get("profile");
+  const cfg = await getSetting("referral").catch(() => ({ enabled: false }));
+  const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("referred_by", p.id);
+  const { data: paid } = await admin.from("ledger_entries").select("amount_kobo").eq("user_id", p.id).like("idempotency_key", "referral:%");
+  const earned = (paid ?? []).reduce((a: number, r: { amount_kobo: number }) => a + Number(r.amount_kobo), 0);
+  return c.json({ code: p.id, invited: count ?? 0, rewarded: (paid ?? []).length, earned_kobo: earned, settings: cfg });
+});
+
+// a new person tells us who invited them (works once, and only for new accounts)
+extras.post("/referral/claim", async (c) => {
+  const p = c.get("profile");
+  const b = await parseBody(c, z.object({ code: z.string().uuid() }));
+  if (b.code === p.id) return c.json({ ok: false, reason: "self" });
+  if ((p as unknown as { referred_by?: string | null }).referred_by) return c.json({ ok: false, reason: "already" });
+  if (Date.now() - new Date((p as unknown as { created_at: string }).created_at).getTime() > 7 * 86_400_000) return c.json({ ok: false, reason: "too_late" });
+  const { count } = await admin.from("ledger_entries").select("id", { count: "exact", head: true }).eq("user_id", p.id).eq("kind", "funding");
+  if ((count ?? 0) > 0) return c.json({ ok: false, reason: "already_funded" });
+  const { data: ref } = await admin.from("profiles").select("id").eq("id", b.code).maybeSingle();
+  if (!ref) return c.json({ ok: false, reason: "unknown" });
+  await admin.from("profiles").update({ referred_by: ref.id }).eq("id", p.id).is("referred_by", null);
+  return c.json({ ok: true });
+});
+
+extras.get("/loyalty/me", async (c) => {
+  const p = c.get("profile");
+  const cfg = await getSetting("loyalty").catch(() => ({ enabled: false }));
+  const { data } = await admin.from("profiles").select("loyalty_points").eq("id", p.id).single();
+  return c.json({ points: data?.loyalty_points ?? 0, settings: cfg });
+});
+
+extras.post("/loyalty/redeem", async (c) => {
+  const p = c.get("profile");
+  const b = await parseBody(c, z.object({ points: z.number().int().min(1).max(10_000_000) }));
+  const { data, error } = await admin.rpc("loyalty_redeem", { p_user: p.id, p_points: b.points });
+  rpcErr(error);
+  return c.json({ balance_kobo: data });
+});
+
+// the Customer thanks the rider once the order is delivered
+extras.post("/orders/:id/tip", async (c) => {
+  const p = c.get("profile");
+  const b = await parseBody(c, z.object({ amount_kobo: z.number().int().min(1000).max(5_000_000), pin: pinSchema.optional(), bio: bioSchema.optional() }));
+  const cfg = await getSetting<{ enabled?: boolean }>("tips").catch(() => ({ enabled: true }));
+  if (cfg.enabled === false) throw new HttpError(400, "Tips are switched off right now");
+  const { data: o } = await admin.from("orders").select("id, buyer_id, rider_id, status, delivery_status, tip_kobo").eq("id", c.req.param("id")).maybeSingle();
+  if (!o || o.buyer_id !== p.id) throw new HttpError(404, "Order not found");
+  if (!o.rider_id) throw new HttpError(400, "This order had no rider");
+  if (!(o.delivery_status === "delivered" || o.status === "delivered" || o.status === "released")) throw new HttpError(400, "You can tip once the order is delivered");
+  if (Number(o.tip_kobo) > 0) throw new HttpError(400, "You already tipped for this order");
+  await confirmWithPinOrBio(p, b);
+  const { data, error } = await admin.rpc("wallet_transfer", { p_from: p.id, p_to: o.rider_id, p_amount: b.amount_kobo, p_idem: `tip:${o.id}`, p_reason: "tip" });
+  rpcErr(error);
+  await admin.from("orders").update({ tip_kobo: b.amount_kobo }).eq("id", o.id);
+  await notify(o.rider_id, "tip", "You got a tip", `${money(b.amount_kobo)} was added to your wallet.`, { order: o.id });
+  return c.json({ balance_kobo: data });
+});
+
+// send money to another Ememart user by account ID, email or phone
+extras.post("/wallet/transfer", async (c) => {
+  const p = c.get("profile");
+  const b = await parseBody(c, z.object({ recipient: z.string().trim().min(3).max(120), amount_kobo: z.number().int().min(1).max(100_000_000), pin: pinSchema.optional(), bio: bioSchema.optional() }));
+  const rules = await getRules();
+  if (b.amount_kobo < rules.min_transfer_kobo) throw new HttpError(400, `The smallest transfer is ${money(rules.min_transfer_kobo)}`);
+  const r = b.recipient;
+  let q = admin.from("profiles").select("id, full_name, status");
+  if (/^[0-9a-f-]{36}$/i.test(r)) q = q.eq("id", r.toLowerCase());
+  else if (r.includes("@")) q = q.eq("email", r.toLowerCase());
+  else q = q.eq("phone", r);
+  const { data: to } = await q.maybeSingle();
+  if (!to) throw new HttpError(404, "We could not find that person. Check the account ID, email or phone number.");
+  if (to.id === p.id) throw new HttpError(400, "You cannot send money to yourself");
+  if (to.status !== "active") throw new HttpError(400, "That account cannot receive money right now");
+  await confirmWithPinOrBio(p, b);
+  const id = crypto.randomUUID();
+  const { data, error } = await admin.rpc("wallet_transfer", { p_from: p.id, p_to: to.id, p_amount: b.amount_kobo, p_idem: `xfer:${id}`, p_reason: "transfer" });
+  rpcErr(error);
+  await notify(to.id, "transfer_in", "Money received", `${money(b.amount_kobo)} from ${p.full_name || "an Ememart user"} is in your wallet.`, {});
+  return c.json({ balance_kobo: data, to_name: to.full_name });
+});
+
+// the Customer reports spoiled food from a delivered order
+extras.post("/quality/report", async (c) => {
+  const p = c.get("profile");
+  const b = await parseBody(c, z.object({ order_id: z.string().uuid(), note: z.string().trim().max(500).optional() }));
+  const { data, error } = await admin.rpc("quality_report", { p_reporter: p.id, p_order: b.order_id, p_note: b.note ?? "" });
+  rpcErr(error);
+  return c.json(data);
+});
+
+// admin: the programme settings in one place
+adminRoutes.put("/admin/settings/programs", async (c) => {
+  need(c, "finance");
+  const kobo = z.number().int().min(0).max(1_000_000_000);
+  const b = await parseBody(c, z.object({
+    referral: z.object({ enabled: z.boolean(), reward_kobo: kobo, min_deposit_kobo: kobo }).optional(),
+    loyalty: z.object({ enabled: z.boolean(), spend_kobo_per_point: z.number().int().min(100).max(100_000_000), redeem_points: z.number().int().min(1).max(1_000_000), redeem_kobo: kobo }).optional(),
+    tips: z.object({ enabled: z.boolean(), amounts_kobo: z.array(z.number().int().min(1000).max(5_000_000)).min(1).max(6) }).optional(),
+    quality: z.object({ enabled: z.boolean(), suspend_after: z.number().int().min(1).max(100), penalty_kobo: kobo }).optional(),
+    disputes: z.object({ ack_hours: z.number().int().min(1).max(720), resolve_hours: z.number().int().min(1).max(720) }).optional(),
+    retention: z.object({ food_hours: z.number().int().min(1).max(168), food_open_hours: z.number().int().min(1).max(168), post_days: z.number().int().min(1).max(365) }).optional(),
+  }));
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(b)) {
+    if (!v) continue;
+    const { data: row } = await admin.from("app_settings").select("value").eq("key", key).maybeSingle();
+    const cur = (row?.value ?? {}) as Record<string, unknown>;
+    if (key === "retention" && Number((v as { food_open_hours: number }).food_open_hours) > Number((v as { food_hours: number }).food_hours)) throw new HttpError(400, "Food must stay open for less time than it stays on the app");
+    const next = { ...cur, ...(v as Record<string, unknown>) };
+    const { error } = await admin.from("app_settings").upsert({ key, value: next, updated_at: new Date().toISOString() });
+    if (error) throw new HttpError(400, error.message);
+    await audit(c.get("uid"), `settings.${key}_updated`, key, { before: cur, after: next });
+    out[key] = next;
+  }
+  return c.json({ ok: true, settings: out });
+});
+
 const app = new Hono<AppEnv>().basePath("/api");
 
 app.use("*", async (c, next) => {
@@ -2549,6 +2712,7 @@ app.use("*", async (c, next) => {
 
 app.route("/", me);
 app.route("/", wallet);
+app.route("/", extras);
 app.route("/", orders);
 app.route("/", market);
 app.route("/", partners);
