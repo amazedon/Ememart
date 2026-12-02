@@ -409,7 +409,7 @@ Deno.serve(async (req) => {
   const v = await verifyPayment(ref);
   if (!v.success) return reply(500, ref, "Could not confirm payment yet"); // Squad will retry
   // The customer pays Squad's charge on top, so paying MORE than the amount we asked for is normal. Paying less is not.
-  if (v.amountKobo && v.amountKobo < Number(intent.amount_kobo)) {
+  if (!(v.amountKobo > 0) || v.amountKobo < Number(intent.amount_kobo)) {   // an unknown or missing amount is never accepted
     await admin.from("funding_intents").update({ status: "failed" }).eq("ref", ref);
     console.error("Amount mismatch", ref, v.amountKobo, intent.amount_kobo);
     return reply(200, ref, "Amount mismatch flagged for review");
