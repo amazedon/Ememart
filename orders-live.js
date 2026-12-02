@@ -75,7 +75,7 @@
           });
         }
         if (x.key === 'rules') {
-          window.RULES = { minFund: Math.round((v.min_fund_kobo || 10000) / 100), minWithdraw: Math.round((v.min_withdraw_kobo || 10000) / 100), boostPct: v.boost_discount_pct == null ? 50 : v.boost_discount_pct };
+          window.RULES = { minFund: Math.round((v.min_fund_kobo || 10000) / 100), minWithdraw: Math.round((v.min_withdraw_kobo || 100000) / 100), wdSquadKobo: v.withdraw_squad_fee_kobo == null ? 5000 : v.withdraw_squad_fee_kobo, wdFlatKobo: v.withdraw_fee_flat_kobo || 0, wdPct: v.withdraw_fee_pct || 0, boostPct: v.boost_discount_pct == null ? 50 : v.boost_discount_pct };
           var pc = window.RULES.boostPct;
           if (typeof VENDOR_TIERS !== 'undefined') ['pro', 'premium'].forEach(function (t) { if (VENDOR_TIERS[t]) { VENDOR_TIERS[t].boostDiscount = pc; VENDOR_TIERS[t].features.boost = pc + '% off'; } });
         }
@@ -361,7 +361,8 @@
         var r = await api('POST', '/wallet/withdraw', r0);
         if (r.success) {
           await loadWallet();
-          return { success: true, new_balance: String(me() ? me().balance : 0), message: r.status === 'success' ? 'Money sent to your bank.' : 'Transfer is being processed.' };
+          var got = r.received_kobo != null ? ' You receive ' + naira(r.received_kobo) + ' after ' + naira(r.fee_kobo || 0) + ' in charges.' : '';
+          return { success: true, new_balance: String(me() ? me().balance : 0), message: (r.status === 'success' ? 'Money sent to your bank.' : 'Transfer is being processed.') + got };
         }
         return r;
       }
