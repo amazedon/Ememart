@@ -327,8 +327,8 @@ export async function validWebhookSignature(rawBody: string, header: string | nu
 
 export type Profile = {
   id: string; full_name: string; email: string | null; phone: string | null; role: string;
-  verified: boolean; status: string; pin_hash: string | null; pin_failed: number;
-  pin_locked_until: string | null; tier: string; country: string;
+  verified: boolean; business_verified?: boolean; status: string; pin_hash: string | null; pin_failed: number;
+  pin_locked_until: string | null; pin_changed_at?: string | null; tier: string; country: string;
 };
 export type AppEnv = { Variables: { uid: string; email: string | null; profile: Profile; adminRole: string } };
 export const newRouter = () => new Hono<AppEnv>();
@@ -350,7 +350,16 @@ export async function getSetting<T = any>(key: string): Promise<T> {
 // Rules that the admin can change. Missing values fall back to these.
 export async function getRules() {
   const { data } = await admin.from("app_settings").select("value").eq("key", "rules").maybeSingle();
-  return { min_fund_kobo: 10_000, min_withdraw_kobo: 10_000, min_transfer_kobo: 10_000, boost_discount_pct: 50, ...((data?.value as Record<string, number>) ?? {}) };
+  return { min_fund_kobo: 10_000, min_withdraw_kobo: 100_000, min_transfer_kobo: 10_000, boost_discount_pct: 50,
+    withdraw_squad_fee_kobo: 5_000, withdraw_fee_flat_kobo: 0, withdraw_fee_pct: 0,   // withdrawal charges: the person withdrawing pays them
+    ...((data?.value as Record<string, number>) ?? {}) };
+}
+// Charges ADDED on top of what the person withdraws: the bank/Squad transfer fee plus the platform's own fee (flat + percent).
+// Withdraw 5,000 and the wallet pays 5,000 + charges; the bank receives the full 5,000.
+export function withdrawFees(amountKobo: number, r: Record<string, number>) {
+  const squad = Math.max(0, Math.round(Number(r.withdraw_squad_fee_kobo) || 0));
+  const own = Math.max(0, Math.round(Number(r.withdraw_fee_flat_kobo) || 0) + Math.round(amountKobo * (Number(r.withdraw_fee_pct) || 0) / 100));
+  return { squad, own, total: squad + own };
 }
 
 // ===== Fingerprint (WebAuthn) =====
@@ -459,15 +468,14 @@ export async function checkPin(p: Profile, pin: string) {
     throw new HttpError(423, "PIN locked. Try again later.");
   }
   if (!p.pin_hash) throw new HttpError(400, "Set a transaction PIN first");
+  // The try is counted BEFORE it is checked, one at a time per person, so many guesses sent at once cannot beat the lockout.
+  const { data: allowed, error: attErr } = await admin.rpc("pin_begin_attempt", { p_user: p.id });
+  if (attErr) throw new HttpError(503, "Could not check your PIN right now. Try again.");
+  if (!allowed) throw new HttpError(423, "PIN locked. Try again in 15 minutes.");
   if (await verifyPinHash(pin, p.pin_hash)) {
-    if (p.pin_failed) await admin.from("profiles").update({ pin_failed: 0, pin_locked_until: null }).eq("id", p.id);
+    await admin.from("profiles").update({ pin_failed: 0, pin_locked_until: null }).eq("id", p.id);
     return;
   }
-  const failed = p.pin_failed + 1;
-  await admin.from("profiles").update({
-    pin_failed: failed % 5 === 0 ? 0 : failed,
-    pin_locked_until: failed % 5 === 0 ? new Date(Date.now() + 15 * 60_000).toISOString() : null,
-  }).eq("id", p.id);
   throw new HttpError(401, "Wrong PIN");
 }
 
@@ -496,6 +504,32 @@ export async function assertDailySpend(p: { id: string; verified: boolean }, amo
   if (spent + amountKobo > cap) {
     const left = Math.max(0, cap - spent);
     throw new HttpError(400, `Daily spending limit reached. You can spend ${money(left)} more in the next 24 hours.`);
+  }
+}
+
+// ---------- security settings, rate limits, PIN-change cooldown ----------
+export async function getSecurity(): Promise<{ admin_require_mfa: boolean; pin_change_cooldown_hours: number }> {
+  const { data } = await admin.from("app_settings").select("value").eq("key", "security").maybeSingle();
+  return { admin_require_mfa: false, pin_change_cooldown_hours: 24, ...((data?.value as Record<string, unknown>) ?? {}) } as any;
+}
+
+/** True when this key has used up its allowance. If the database cannot answer we let the request through (never block everyone). */
+export async function overLimit(key: string, limit: number, seconds: number): Promise<boolean> {
+  try {
+    const { data, error } = await admin.rpc("rate_hit", { p_key: key, p_limit: limit, p_window_seconds: seconds });
+    return !error && data === false;
+  } catch { return false; }
+}
+
+/** After a PIN is changed or reset, moving money out is paused for a while (set in admin). A thief who changes the PIN cannot cash out at once. */
+export async function assertPinCooldown(p: { pin_changed_at?: string | null }) {
+  if (!p.pin_changed_at) return;
+  const hours = Number((await getSecurity()).pin_change_cooldown_hours) || 0;
+  if (hours <= 0) return;
+  const until = new Date(p.pin_changed_at).getTime() + hours * 3600_000;
+  if (Date.now() < until) {
+    const left = Math.ceil((until - Date.now()) / 3600_000);
+    throw new HttpError(403, `For your safety, sending money out is paused for ${left} more hour${left === 1 ? "" : "s"} after a PIN change.`);
   }
 }
 
@@ -554,7 +588,8 @@ me.post("/me/pin", async (c) => {
     if (!old_pin) throw new HttpError(400, "old_pin required to change PIN");
     await checkPin(p, old_pin);
   }
-  await admin.from("profiles").update({ pin_hash: await hashPin(pin), pin_failed: 0, pin_locked_until: null }).eq("id", p.id);
+  await admin.from("profiles").update({ pin_hash: await hashPin(pin), pin_failed: 0, pin_locked_until: null, ...(p.pin_hash ? { pin_changed_at: new Date().toISOString() } : {}) }).eq("id", p.id);
+  if (p.pin_hash) await audit(p.id, "pin_changed", p.id, {});
   return c.json({ ok: true });
 });
 
@@ -571,7 +606,7 @@ me.post("/me/pin/reset", async (c) => {
     body: JSON.stringify({ email, password }),
   });
   if (!r.ok) throw new HttpError(401, "That password is not correct. If you signed up with Google, email help@ememart.com to reset your PIN.");
-  await admin.from("profiles").update({ pin_hash: await hashPin(pin), pin_failed: 0, pin_locked_until: null }).eq("id", p.id);
+  await admin.from("profiles").update({ pin_hash: await hashPin(pin), pin_failed: 0, pin_locked_until: null, pin_changed_at: new Date().toISOString() }).eq("id", p.id);
   await audit(p.id, "pin_reset", p.id, {});
   return c.json({ ok: true });
 });
@@ -734,21 +769,33 @@ me.post("/me/role", async (c) => {
 me.post("/verification", async (c) => {
   const p = c.get("profile");
   const b = await parseBody(c, z.object({
-    kind: z.enum(["cac", "nin", "license"]),
+    kind: z.enum(["nin", "voters_card", "drivers_license", "passport", "cac", "license"]),   // cac = business; the rest = identity
     document_number: z.string().min(5).max(40),
-    document_path: z.string().optional(),   // path in the private kyc-docs bucket: "<uid>/file.jpg"
+    document_path: z.string().min(5),   // photo of the ID, in the private kyc-docs bucket: "<uid>/file.jpg"
     selfie_path: z.string().optional(),
+    extra_document_path: z.string().optional(),   // CAC Status Report or MEMART
   }));
-  for (const path of [b.document_path, b.selfie_path]) {
+  if (b.kind === "cac" && !b.extra_document_path) throw new HttpError(400, "Upload your CAC Status Report or MEMART as well");
+  for (const path of [b.document_path, b.selfie_path, b.extra_document_path]) {
     if (path && !path.startsWith(p.id + "/")) throw new HttpError(400, "File must be in your own folder");
   }
   if (b.kind === "nin" && !/^\d{11}$/.test(b.document_number)) throw new HttpError(400, "NIN must be 11 digits");
-  const { data: pending } = await admin.from("verification_requests").select("id")
-    .eq("user_id", p.id).eq("status", "pending").maybeSingle();
-  if (pending) throw new HttpError(409, "A verification request is already pending");
+  const isBusiness = b.kind === "cac";
+  if (isBusiness && !p.verified) throw new HttpError(400, "Verify your identity first (NIN, voter's card, driver's licence or passport), then you can verify your business");
+  if (isBusiness && p.business_verified) throw new HttpError(409, "Your business is already verified");
+  if (!isBusiness && p.verified) throw new HttpError(409, "Your identity is already verified");
+  {
+    const folder = p.id, file = b.document_path.slice(folder.length + 1);
+    const { data: found } = await admin.storage.from("kyc-docs").list(folder, { search: file, limit: 1 });
+    if (!found?.length) throw new HttpError(400, "The ID photo did not upload. Please try again.");
+  }
+  // identity and business are separate: one of each can be waiting at the same time
+  const { data: waiting } = await admin.from("verification_requests").select("id, kind")
+    .eq("user_id", p.id).eq("status", "pending");
+  if ((waiting ?? []).some((w: any) => (w.kind === "cac") === isBusiness)) throw new HttpError(409, isBusiness ? "A business verification is already pending" : "An identity verification is already pending");
   const { data, error } = await admin.from("verification_requests").insert({
     user_id: p.id, kind: b.kind, document_number_encrypted: await encrypt(b.document_number),
-    document_path: b.document_path, selfie_path: b.selfie_path,
+    document_path: b.document_path, selfie_path: b.selfie_path, extra_document_path: b.extra_document_path,
   }).select("id").single();
   if (error) throw new HttpError(400, error.message);
   await audit(p.id, "verification.submitted", data.id, { kind: b.kind });
@@ -1388,6 +1435,7 @@ wallet.post("/wallet/lookup", async (c) => {
   }
 });
 
+const PLATFORM_WALLET = "00000000-0000-0000-0000-000000000001";
 wallet.post("/wallet/withdraw", async (c) => {
   const p = c.get("profile");
   if (p.country !== "NG") throw new HttpError(403, "Withdrawals are only available in Nigeria for now");
@@ -1395,8 +1443,10 @@ wallet.post("/wallet/withdraw", async (c) => {
     amount_kobo: z.number().int().min(1), bank_code: z.string().regex(/^\d{6}$/),
     account_number: z.string().regex(/^\d{10}$/), pin: pinSchema.optional(), bio: bioSchema.optional(),
   }));
+  await assertPinCooldown(p);
   const rules = await getRules();
   if (b.amount_kobo < rules.min_withdraw_kobo) throw new HttpError(400, `The smallest withdrawal is ${money(rules.min_withdraw_kobo)}`);
+  const fees = withdrawFees(b.amount_kobo, rules);
   await confirmWithPinOrBio(p, b);
   const lim = (await getSetting("wallet_limits"))[tierOf(p.verified)];
   const netOut = -(await last24hSum(p.id, ["withdrawal", "withdrawal_reversal"]));
@@ -1417,18 +1467,43 @@ wallet.post("/wallet/withdraw", async (c) => {
   const { data: wd, error: wdErr } = await admin.from("withdrawals").insert({
     user_id: p.id, amount_kobo: b.amount_kobo, bank_code: b.bank_code,
     account_number: b.account_number, account_name: accountName,
+    squad_fee_kobo: fees.squad, platform_fee_kobo: fees.own,
   }).select("id").single();
   if (wdErr) throw new HttpError(500, wdErr.message);
 
-  // Debit FIRST (rejects if balance is too low), then send the money.
+  // Daily limit, checked again now that this withdrawal is on record. Requests sent at the same moment each see the others here,
+  // so they cannot all slip past the earlier check.
+  {
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const { data: recent } = await admin.from("withdrawals").select("amount_kobo").eq("user_id", p.id).in("status", ["pending", "success"]).gte("created_at", since);
+    const total = (recent ?? []).reduce((s: number, r: any) => s + Number(r.amount_kobo), 0);
+    if (total > lim.daily_withdrawal) {
+      await admin.from("withdrawals").update({ status: "failed" }).eq("id", wd.id);
+      throw new HttpError(400, "Daily withdrawal limit reached");
+    }
+  }
+
+  // Debit FIRST (rejects if balance is too low), then send the money. The charges are paid on top of the amount.
+  if (fees.total > 0) {
+    const { error: chgErr } = await admin.rpc("ledger_post", {
+      p_user: p.id, p_amount: -fees.total, p_kind: "adjustment", p_ref: wd.id, p_idem: `wdchg:${wd.id}`, p_meta: { reason: "withdrawal_charges", squad: fees.squad, own: fees.own },
+    });
+    if (chgErr) {
+      await admin.from("withdrawals").update({ status: "failed" }).eq("id", wd.id);
+      throw new HttpError(400, `Insufficient balance. You need ${money(b.amount_kobo + fees.total)}: ${money(b.amount_kobo)} plus ${money(fees.total)} in charges`);
+    }
+  }
   const { error: debitErr } = await admin.rpc("ledger_post", {
     p_user: p.id, p_amount: -b.amount_kobo, p_kind: "withdrawal", p_ref: wd.id, p_idem: `wd:${wd.id}`,
   });
   if (debitErr) {
+    if (fees.total > 0) await admin.rpc("ledger_post", { p_user: p.id, p_amount: fees.total, p_kind: "adjustment", p_ref: wd.id, p_idem: `wdchgback:${wd.id}`, p_meta: { reason: "withdrawal_charges_returned" } });
     await admin.from("withdrawals").update({ status: "failed" }).eq("id", wd.id);
-    throw new HttpError(400, "Insufficient balance");
+    throw new HttpError(400, `Insufficient balance. You need ${money(b.amount_kobo + fees.total)}: ${money(b.amount_kobo)} plus ${money(fees.total)} in charges`);
   }
 
+  // Ememart's own charge goes to the platform wallet (taken back if the transfer fails)
+  if (fees.own > 0) await admin.rpc("ledger_post", { p_user: PLATFORM_WALLET, p_amount: fees.own, p_kind: "adjustment", p_ref: wd.id, p_idem: `wdfee:${wd.id}`, p_meta: { reason: "withdrawal_fee" } });
   const ref = transferRef(wd.id);
   await admin.from("withdrawals").update({ squad_ref: ref }).eq("id", wd.id);
   let status: "success" | "failed" | "pending" = "pending";
@@ -1442,6 +1517,8 @@ wallet.post("/wallet/withdraw", async (c) => {
 
   if (status === "failed") {
     await admin.rpc("ledger_post", { p_user: p.id, p_amount: b.amount_kobo, p_kind: "withdrawal_reversal", p_ref: wd.id, p_idem: `wdrev:${wd.id}` });
+    if (fees.total > 0) await admin.rpc("ledger_post", { p_user: p.id, p_amount: fees.total, p_kind: "adjustment", p_ref: wd.id, p_idem: `wdchgback:${wd.id}`, p_meta: { reason: "withdrawal_charges_returned" } });
+    if (fees.own > 0) await admin.rpc("ledger_post", { p_user: PLATFORM_WALLET, p_amount: -fees.own, p_kind: "adjustment", p_ref: wd.id, p_idem: `wdfeerev:${wd.id}`, p_meta: { reason: "withdrawal_fee_returned" } });
   }
   await admin.from("withdrawals").update({ status }).eq("id", wd.id);
   const bankLabel = `${BANKS.find((x) => x.code === b.bank_code)?.name ?? "Bank"} ******${b.account_number.slice(-4)}`;
@@ -1449,7 +1526,7 @@ wallet.post("/wallet/withdraw", async (c) => {
   if (status === "failed") await queueEmail(p.id, "withdrawal_failed", { amount: money(b.amount_kobo), bank: bankLabel });
   await audit(p.id, "wallet.withdraw", wd.id, { status, amount: b.amount_kobo });
   if (status === "failed") throw new HttpError(502, "Transfer failed. Your money was returned to your wallet.");
-  return c.json({ id: wd.id, status });
+  return c.json({ id: wd.id, status, fee_kobo: fees.total, received_kobo: b.amount_kobo, charged_kobo: b.amount_kobo + fees.total });
 });
 
 export const orders = newRouter();
@@ -1785,6 +1862,15 @@ const PERMS: Record<string, Role[]> = {
 adminRoutes.use("/admin/*", async (c, next) => {
   const { data } = await admin.from("admin_users").select("role").eq("user_id", c.get("uid")).maybeSingle();
   if (!data) throw new HttpError(403, "Not an admin");
+  // Two-step sign-in: when switched on, an admin must have confirmed a code from their authenticator app in this session.
+  if ((await getSecurity()).admin_require_mfa) {
+    let aal = "aal1";
+    try {
+      const tok = (c.req.header("Authorization") ?? "").replace(/^Bearer /i, "").split(".")[1] ?? "";
+      aal = JSON.parse(atob(tok.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(tok.length / 4) * 4, "="))).aal ?? "aal1";
+    } catch { /* treated as aal1 */ }
+    if (aal !== "aal2") throw new HttpError(403, "mfa_required");
+  }
   c.set("adminRole", data.role);
   await next();
 });
@@ -1830,12 +1916,28 @@ adminRoutes.put("/admin/settings/wallet_limits", async (c) => {
   await audit(c.get("uid"), "settings.wallet_limits_updated", "wallet_limits", { before: cur, after: b });
   return c.json({ ok: true, settings: b });
 });
+adminRoutes.put("/admin/settings/security", async (c) => {
+  need(c, "super");
+  const b = await parseBody(c, z.object({ admin_require_mfa: z.boolean(), pin_change_cooldown_hours: z.number().int().min(0).max(168) }));
+  const cur = await getSecurity();
+  const { error } = await admin.from("app_settings").upsert({ key: "security", value: { ...cur, ...b }, updated_at: new Date().toISOString() });
+  if (error) throw new HttpError(400, error.message);
+  await audit(c.get("uid"), "settings.security_updated", "security", { before: cur, after: b });
+  return c.json({ ok: true, settings: { ...cur, ...b } });
+});
+adminRoutes.get("/admin/settings/security", async (c) => {
+  need(c, "super");
+  return c.json({ settings: await getSecurity() });
+});
 adminRoutes.put("/admin/settings/rules", async (c) => {
   need(c, "finance");
   const b = await parseBody(c, z.object({
     min_fund_kobo: z.number().int().min(100).max(100_000_000), min_withdraw_kobo: z.number().int().min(100).max(100_000_000),
     min_transfer_kobo: z.number().int().min(100).max(100_000_000).optional(),
     boost_discount_pct: z.number().int().min(0).max(100),
+    withdraw_squad_fee_kobo: z.number().int().min(0).max(10_000_000).optional(),
+    withdraw_fee_flat_kobo: z.number().int().min(0).max(10_000_000).optional(),
+    withdraw_fee_pct: z.number().min(0).max(20).optional(),
   }));
   const cur = await getRules();
   const nextRules = { ...cur, ...b };
@@ -1995,14 +2097,14 @@ adminRoutes.get("/admin/verifications", async (c) => {
   need(c, "verification");
   const status = c.req.query("status") ?? "pending";
   const { data } = await admin.from("verification_requests")
-    .select("id, kind, status, document_path, selfie_path, created_at, user_id, profiles(full_name, phone, email, role)")
-    .eq("status", status).order("created_at").limit(100);
+    .select("id, kind, status, document_path, selfie_path, extra_document_path, created_at, reviewed_at, reject_reason, user_id, profiles(full_name, phone, email, role)")
+    .eq("status", status).order("created_at", { ascending: status === "pending" }).limit(100);
   const out = [];
   for (const r of data ?? []) {
     const sign = async (p: string | null) =>
       p ? (await admin.storage.from("kyc-docs").createSignedUrl(p, 600)).data?.signedUrl ?? null : null; // 10 min links
     out.push({
-      ...r, document_url: await sign(r.document_path), selfie_url: await sign(r.selfie_path),
+      ...r, document_url: await sign(r.document_path), selfie_url: await sign(r.selfie_path), extra_url: await sign(r.extra_document_path),
       document_number: await (async () => {
         const { data: full } = await admin.from("verification_requests").select("document_number_encrypted").eq("id", r.id).single();
         return full?.document_number_encrypted ? await decrypt(full.document_number_encrypted) : null;
@@ -2015,7 +2117,7 @@ adminRoutes.get("/admin/verifications", async (c) => {
 adminRoutes.post("/admin/verifications/:id/review", async (c) => {
   const role = need(c, "verification");
   const b = await parseBody(c, z.object({ approve: z.boolean(), reason: z.string().max(500).optional(), valid_days: z.number().int().min(1).optional() }));
-  if (!b.approve && !b.reason) throw new HttpError(400, "A reason is required when rejecting");
+  if (!b.approve && !b.reason?.trim()) throw new HttpError(400, "Write a note telling the person why the ID was rejected");
   const { data: r } = await admin.from("verification_requests").select("*").eq("id", c.req.param("id")).maybeSingle();
   if (!r || r.status !== "pending") throw new HttpError(404, "No pending request");
   const now = new Date().toISOString();
@@ -2023,19 +2125,37 @@ adminRoutes.post("/admin/verifications/:id/review", async (c) => {
     status: b.approve ? "approved" : "rejected", reviewer_id: c.get("uid"), reviewed_at: now, reject_reason: b.reason ?? null,
     expires_at: b.approve && b.valid_days ? new Date(Date.now() + b.valid_days * 86400_000).toISOString() : null,
   }).eq("id", r.id);
-  if (b.approve) await admin.from("profiles").update({ verified: true, verified_kind: r.kind, verified_at: now }).eq("id", r.user_id);
+  const biz = r.kind === "cac";
+  if (b.approve) {
+    await admin.from("profiles").update(biz ? { business_verified: true, business_verified_at: now }
+      : { verified: true, verified_kind: r.kind, verified_at: now }).eq("id", r.user_id);
+  }
   await notify(r.user_id, b.approve ? "verified" : "verification_rejected",
-    b.approve ? "You are verified" : "Verification not approved",
-    b.approve ? "Your blue tick is now live and your limits are higher." : `Reason: ${b.reason}`, {});
+    b.approve ? (biz ? "Your business is verified" : "You are verified") : (biz ? "Business verification not approved" : "Verification not approved"),
+    b.approve
+      ? (biz ? `Your gold Verified business tick is now live.${b.reason ? " Note from our team: " + b.reason : ""}`
+             : `Your blue Verified user tick is now live and your limits are higher.${b.reason ? " Note from our team: " + b.reason : ""}`)
+      : `Your ${biz ? "business documents were" : "ID was"} not accepted. Reason: ${b.reason}. You can submit again from your account.`, {});
   await audit(c.get("uid"), b.approve ? "verification.approved" : "verification.rejected", r.id, { role, reason: b.reason });
   return c.json({ ok: true });
 });
 
 adminRoutes.post("/admin/users/:id/revoke-verification", async (c) => {
   need(c, "verification");
-  const { reason } = await parseBody(c, z.object({ reason: z.string().min(3).max(500) }));
+  const { reason, track } = await parseBody(c, z.object({ reason: z.string().min(3).max(500), track: z.enum(["identity", "business"]).default("identity") }));
   const id = c.req.param("id");
-  await admin.from("profiles").update({ verified: false, verified_kind: null, verified_at: null }).eq("id", id);
+  if (track === "business") {
+    await admin.from("profiles").update({ business_verified: false, business_verified_at: null }).eq("id", id);
+    await admin.from("verification_requests").update({ status: "revoked" }).eq("user_id", id).eq("status", "approved").eq("kind", "cac");
+    // open food posts lose their "leave open" privilege: 8h countdown from now
+    await admin.from("posts").update({ retention: "delete_24h", next_reminder_at: null, closes_at: new Date(Date.now() + 8 * 3600_000).toISOString(), expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(), warn4_sent: false, warn6_sent: false })
+      .eq("author_id", id).eq("type", "food").eq("retention", "open");
+    await notify(id, "verification_revoked", "Business verification removed", reason, {});
+    await audit(c.get("uid"), "verification.revoked_business", id, { reason });
+    return c.json({ ok: true });
+  }
+  // removing the blue tick also removes the gold one, because business verification depends on a verified identity
+  await admin.from("profiles").update({ verified: false, verified_kind: null, verified_at: null, business_verified: false, business_verified_at: null }).eq("id", id);
   await admin.from("verification_requests").update({ status: "revoked" }).eq("user_id", id).eq("status", "approved");
   // open food posts lose their "leave open" privilege: 8h countdown from now
   await admin.from("posts").update({ retention: "delete_24h", next_reminder_at: null, closes_at: new Date(Date.now() + 8 * 3600_000).toISOString(), expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(), warn4_sent: false, warn6_sent: false })
@@ -2114,12 +2234,26 @@ adminRoutes.post("/admin/disputes/:id/resolve", async (c) => {
 
 // ----- users -----
 adminRoutes.get("/admin/users", async (c) => {
-  need(c, "users");
+  const role = need(c, "users");
   const q = (c.req.query("q") ?? "").replace(/[%,()]/g, "").trim();
-  let query = admin.from("profiles").select("id, full_name, phone, email, role, verified, status, tier, created_at").order("created_at", { ascending: false }).limit(50);
+  const st = c.req.query("status");
+  let query = admin.from("profiles").select("id, full_name, phone, email, role, verified, business_verified, status, suspended_reason, tier, created_at").order("created_at", { ascending: false }).limit(100);
   if (q) query = query.or(`full_name.ilike.%${q}%,phone.ilike.%${q}%,email.ilike.%${q}%`);
+  if (st === "suspended") query = query.eq("status", "suspended");
   const { data } = await query;
-  return c.json({ users: data ?? [] });
+  const users = (data ?? []) as Array<Record<string, unknown>>;
+  if (PERMS.finance.includes(role) && users.length) {
+    const ids = users.map((u) => u.id as string);
+    const [{ data: ws }, { data: dep }] = await Promise.all([
+      admin.from("wallets").select("user_id, balance_kobo").in("user_id", ids),
+      admin.from("ledger_entries").select("user_id, amount_kobo").eq("kind", "funding").in("user_id", ids),
+    ]);
+    const bal = new Map((ws ?? []).map((w: { user_id: string; balance_kobo: number }) => [w.user_id, Number(w.balance_kobo)]));
+    const dsum = new Map<string, number>(); const dn = new Map<string, number>();
+    for (const e of dep ?? []) { dsum.set(e.user_id, (dsum.get(e.user_id) ?? 0) + Number(e.amount_kobo)); dn.set(e.user_id, (dn.get(e.user_id) ?? 0) + 1); }
+    for (const u of users) { u.balance_kobo = bal.get(u.id as string) ?? 0; u.deposited_kobo = dsum.get(u.id as string) ?? 0; u.deposit_count = dn.get(u.id as string) ?? 0; }
+  }
+  return c.json({ users, can_see_money: PERMS.finance.includes(role) });
 });
 // change a user's sign-in email (people cannot change it themselves). Super admin only.
 adminRoutes.put("/admin/users/:id/email", async (c) => {
@@ -2142,8 +2276,16 @@ adminRoutes.put("/admin/users/:id/email", async (c) => {
 adminRoutes.post("/admin/users/:id/status", async (c) => {
   need(c, "users");
   const b = await parseBody(c, z.object({ status: z.enum(["active", "suspended"]), reason: z.string().max(500).optional() }));
-  await admin.from("profiles").update({ status: b.status, suspended_reason: b.reason ?? null }).eq("id", c.req.param("id"));
-  await notify(c.req.param("id"), "account_status", b.status === "suspended" ? "Account suspended" : "Account restored", b.reason ?? "", {});
+  const target = c.req.param("id");
+  if (b.status === "suspended") {
+    if (target === c.get("uid")) throw new HttpError(400, "You cannot ban yourself");
+    const { data: isAdmin } = await admin.from("admin_users").select("user_id").eq("user_id", target).maybeSingle();
+    if (isAdmin) throw new HttpError(400, "Remove their admin role first, then ban them");
+    if (!b.reason?.trim()) throw new HttpError(400, "Write the reason for the ban. The user will see it.");
+  }
+  await admin.from("profiles").update({ status: b.status, suspended_reason: b.status === "suspended" ? b.reason ?? null : null }).eq("id", target);
+  await admin.auth.admin.updateUserById(target, { ban_duration: b.status === "suspended" ? "876000h" : "none" }).catch(() => {});
+  await notify(target, "account_status", b.status === "suspended" ? "Account banned" : "Account restored", b.status === "suspended" ? `Reason: ${b.reason}` : "You can use Ememart again.", {});
   await audit(c.get("uid"), `user.${b.status}`, c.req.param("id"), { reason: b.reason });
   return c.json({ ok: true });
 });
@@ -2166,8 +2308,83 @@ adminRoutes.get("/admin/finance/summary", async (c) => {
 });
 adminRoutes.get("/admin/finance/withdrawals", async (c) => {
   need(c, "finance");
-  const { data } = await admin.from("withdrawals").select("*").order("created_at", { ascending: false }).limit(100);
-  return c.json({ withdrawals: data ?? [] });
+  const st = c.req.query("status");
+  let q = admin.from("withdrawals").select("*").order("created_at", { ascending: false }).limit(200);
+  if (st && ["pending", "success", "failed"].includes(st)) q = q.eq("status", st);
+  const { data } = await q;
+  const ids = [...new Set((data ?? []).map((w: { user_id: string }) => w.user_id))];
+  const { data: ps } = ids.length ? await admin.from("profiles").select("id, full_name, email, phone").in("id", ids) : { data: [] };
+  const pm = new Map((ps ?? []).map((p: { id: string }) => [p.id, p]));
+  return c.json({ withdrawals: (data ?? []).map((w: { user_id: string }) => ({ ...w, user: pm.get(w.user_id) ?? null })) });
+});
+
+// every wallet movement, newest first. Filters: kind, q (name, email or phone), from, to (dates), offset
+adminRoutes.get("/admin/finance/transactions", async (c) => {
+  need(c, "finance");
+  const kind = c.req.query("kind"), from = c.req.query("from"), to = c.req.query("to");
+  const q = (c.req.query("q") ?? "").replace(/[%,()]/g, "").trim();
+  const offset = Math.max(0, parseInt(c.req.query("offset") ?? "0", 10) || 0);
+  let ids: string[] | null = null;
+  if (q) {
+    const { data: m } = await admin.from("profiles").select("id").or(`full_name.ilike.%${q}%,phone.ilike.%${q}%,email.ilike.%${q}%`).limit(50);
+    ids = (m ?? []).map((x: { id: string }) => x.id);
+    if (!ids.length) return c.json({ transactions: [], more: false });
+  }
+  let query = admin.from("ledger_entries").select("id, user_id, amount_kobo, balance_after, kind, ref, meta, created_at").order("id", { ascending: false }).range(offset, offset + 100);
+  if (kind) query = query.eq("kind", kind);
+  if (ids) query = query.in("user_id", ids);
+  if (from) query = query.gte("created_at", from);
+  if (to) query = query.lt("created_at", new Date(new Date(to).getTime() + 86400_000).toISOString());
+  const { data } = await query;
+  const rows = (data ?? []) as Array<{ user_id: string }>;
+  const uids = [...new Set(rows.map((r) => r.user_id))];
+  const { data: ps } = uids.length ? await admin.from("profiles").select("id, full_name, email, phone").in("id", uids) : { data: [] };
+  const pm = new Map((ps ?? []).map((p: { id: string }) => [p.id, p]));
+  const out = rows.slice(0, 100).map((r) => ({ ...r, user: pm.get(r.user_id) ?? null }));
+  return c.json({ transactions: out, more: rows.length > 100 });
+});
+
+// who has money: every wallet, biggest first, with what each person has deposited in total
+adminRoutes.get("/admin/finance/wallets", async (c) => {
+  need(c, "finance");
+  const q = (c.req.query("q") ?? "").replace(/[%,()]/g, "").trim();
+  let pq = admin.from("profiles").select("id, full_name, email, phone, role, status, created_at").limit(500);
+  if (q) pq = pq.or(`full_name.ilike.%${q}%,phone.ilike.%${q}%,email.ilike.%${q}%`);
+  const { data: ps } = await pq;
+  const ids = (ps ?? []).map((p: { id: string }) => p.id);
+  if (!ids.length) return c.json({ wallets: [] });
+  const [{ data: ws }, { data: dep }, { data: wd }] = await Promise.all([
+    admin.from("wallets").select("user_id, balance_kobo").in("user_id", ids),
+    admin.from("ledger_entries").select("user_id, amount_kobo").eq("kind", "funding").in("user_id", ids),
+    admin.from("withdrawals").select("user_id, amount_kobo, status").in("user_id", ids),
+  ]);
+  const bal = new Map((ws ?? []).map((w: { user_id: string; balance_kobo: number }) => [w.user_id, Number(w.balance_kobo)]));
+  const dsum = new Map<string, number>(), wsum = new Map<string, number>();
+  for (const e of dep ?? []) dsum.set(e.user_id, (dsum.get(e.user_id) ?? 0) + Number(e.amount_kobo));
+  for (const w of wd ?? []) if (w.status === "success") wsum.set(w.user_id, (wsum.get(w.user_id) ?? 0) + Number(w.amount_kobo));
+  const rows = (ps ?? []).map((p: { id: string }) => ({ ...p, balance_kobo: bal.get(p.id) ?? 0, deposited_kobo: dsum.get(p.id) ?? 0, withdrawn_kobo: wsum.get(p.id) ?? 0 }));
+  rows.sort((a: { balance_kobo: number }, b: { balance_kobo: number }) => b.balance_kobo - a.balance_kobo);
+  return c.json({ wallets: rows.slice(0, 300) });
+});
+
+// numbers for the dashboard home page
+adminRoutes.get("/admin/overview", async (c) => {
+  const role = need(c, "users");
+  const day = new Date(); day.setHours(0, 0, 0, 0); const since = day.toISOString();
+  const cnt = async (t: string, f: (q: any) => any) => (await f(admin.from(t).select("id", { count: "exact", head: true }))).count ?? 0;
+  const [users, newToday, banned, pendingVerif, pendingRoles, openDisputes, ordersToday, failedWd, pendingWd] = await Promise.all([
+    cnt("profiles", (q) => q), cnt("profiles", (q) => q.gte("created_at", since)), cnt("profiles", (q) => q.eq("status", "suspended")),
+    cnt("verification_requests", (q) => q.eq("status", "pending")), cnt("role_applications", (q) => q.eq("status", "pending")),
+    cnt("disputes", (q) => q.in("status", ["open", "under_review"])), cnt("orders", (q) => q.gte("created_at", since)),
+    cnt("withdrawals", (q) => q.eq("status", "failed")), cnt("withdrawals", (q) => q.eq("status", "pending")),
+  ]);
+  const out: Record<string, unknown> = { users, new_today: newToday, banned, pending_verifications: pendingVerif, pending_role_requests: pendingRoles, open_disputes: openDisputes, orders_today: ordersToday, failed_withdrawals: failedWd, pending_withdrawals: pendingWd };
+  if (PERMS.finance.includes(role)) {
+    const { data: dep } = await admin.from("ledger_entries").select("amount_kobo").eq("kind", "funding").gte("created_at", since);
+    out.deposits_today_kobo = (dep ?? []).reduce((a: number, r: { amount_kobo: number }) => a + Number(r.amount_kobo), 0);
+    out.deposits_today_count = (dep ?? []).length;
+  }
+  return c.json(out);
 });
 
 // ----- admin team (super admin only) -----
@@ -2683,6 +2900,7 @@ extras.post("/wallet/transfer", async (c) => {
   if (!to) throw new HttpError(404, "We could not find that person. Check the account ID, email or phone number.");
   if (to.id === p.id) throw new HttpError(400, "You cannot send money to yourself");
   if (to.status !== "active") throw new HttpError(400, "That account cannot receive money right now");
+  await assertPinCooldown(p);
   await assertDailySpend(p, b.amount_kobo);
   await confirmWithPinOrBio(p, b);
   const id = crypto.randomUUID();
@@ -2738,9 +2956,22 @@ app.use("*", async (c, next) => {
 
 app.get("/health", (c) => c.json({ ok: true }));
 
+// Slow down anyone sending too many requests. Strict limits on the calls that move money or touch the PIN.
+const ip = (c: any) => (c.req.header("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+const STRICT: [RegExp, number, number][] = [   // path, tries, seconds
+  [/\/wallet\/withdraw$/, 6, 600],
+  [/\/wallet\/transfer$/, 10, 600],
+  [/\/me\/pin/, 10, 600],
+  [/\/me\/bio\/(register|remove)/, 10, 600],
+  [/\/me\/delete$/, 3, 3600],
+  [/\/wallet\/fund/, 20, 600],
+];
+const tooMany = () => new HttpError(429, "Too many requests. Please wait a moment and try again.");
+
 // Everything below needs a signed-in, non-suspended user.
 app.use("*", async (c, next) => {
-  if (c.req.path.endsWith("/health") || c.req.path.includes("/auth/bio/")) return next();
+  if (c.req.path.includes("/auth/bio/")) { if (await overLimit(`ip:bio:${ip(c)}`, 30, 60)) throw tooMany(); return next(); }
+  if (c.req.path.endsWith("/health")) return next();
   const token = c.req.header("Authorization")?.replace(/^Bearer /i, "");
   if (!token) throw new HttpError(401, "Not signed in");
   const { data, error } = await admin.auth.getUser(token);
@@ -2751,6 +2982,10 @@ app.use("*", async (c, next) => {
   c.set("uid", data.user.id);
   c.set("email", data.user.email ?? null);
   c.set("profile", profile as Profile);
+  if (c.req.method !== "GET") {
+    if (await overLimit(`u:${data.user.id}:all`, 90, 60)) throw tooMany();
+    for (const [re, n, secs] of STRICT) if (re.test(c.req.path) && (await overLimit(`u:${data.user.id}:${re.source}`, n, secs))) throw tooMany();
+  }
   await next();
 });
 
