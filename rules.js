@@ -30,9 +30,23 @@
       '" viewBox="0 0 24 24" role="img" aria-label="Verified"><title>Verified</title><circle cx="12" cy="12" r="11" fill="#1d9bf0"/>' +
       '<path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   };
+  // Gold tick = Verified business (CAC). Blue tick = Verified user (ID). A person can have both.
+  window.goldTick = function (size) {
+    size = size || 14;
+    return '<svg class="inline-block ml-0.5" style="vertical-align:-2px" width="' + size + '" height="' + size +
+      '" viewBox="0 0 24 24" role="img" aria-label="Verified business"><title>Verified business</title><circle cx="12" cy="12" r="11" fill="#e0a800"/>' +
+      '<path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  };
+  window.vTicks = function (user, business, size) {
+    return (user ? window.blueTick(size) : '') + (business ? window.goldTick(size) : '');
+  };
+  window.vFlags = function (id, rec) {
+    var m = (window.EM_VERIFY || {})[id] || {};
+    return { u: !!(m.v || (rec && rec.verified)), b: !!(m.b || (rec && (rec.businessVerified || rec.business_verified))) };
+  };
   function paintStaticTicks() {
     var a = $('vp-verified-badge'); if (a) a.innerHTML = window.blueTick(16);
-    var b = $('pd-seller-verified'); if (b) { b.innerHTML = window.blueTick(12) + ' Verified'; b.className = b.className.replace(/bg-emerald-900\/50|text-emerald-400|border-emerald-800\/50/g, '') + ' text-sky-300'; }
+    var b = $('pd-seller-verified'); if (b) { b.innerHTML = window.blueTick(12) + ' Verified user'; b.className = b.className.replace(/bg-emerald-900\/50|text-emerald-400|border-emerald-800\/50/g, '') + ' text-sky-300'; }
   }
 
   // ------------------------------------------------------------------------------------------
@@ -68,7 +82,7 @@
   window.updateFoodRetentionUI = function () {
     injectComposerBits();
     var note = $('food-retention-note'); if (!note) return;
-    var verified = !!(typeof state !== 'undefined' && state.session && state.session.verified);
+    var verified = !!(typeof state !== 'undefined' && state.session && state.session.businessVerified);   // only a Verified business (gold tick) may leave food posts open
     var open = $('food-ret-open'), label = $('food-ret-open-label');
     var booking = $('food-is-booking') && $('food-is-booking').checked;
     $('food-retention-part').classList.toggle('hidden', booking);
@@ -78,7 +92,7 @@
     label.classList.toggle('opacity-50', !verified);
     if (!verified) {
       if (open.checked) document.querySelector('input[name="food-retention"][value="delete_24h"]').checked = true;
-      note.textContent = 'Food posts disappear after 8 hours. Get verified with your NIN or CAC to leave posts open.';
+      note.textContent = 'Food posts disappear after 8 hours. Only a Verified business (gold tick, CAC) can leave posts open. Verify your business from your account.';
     } else {
       note.textContent = 'Open posts have no timer. We remind you to check freshness after 6 hours, at 8 hours, and every 8 hours after. Only keep food up if it is safe to eat. Bad complaints can lead to account suspension.';
     }
@@ -87,7 +101,7 @@
   // Called by the app when it builds a food post. Decides expiry; the server applies the same rule.
   window.applyFoodRetention = function (post) {
     var now = Date.now();
-    var verified = !!(typeof state !== 'undefined' && state.session && state.session.verified);
+    var verified = !!(typeof state !== 'undefined' && state.session && state.session.businessVerified);   // only a Verified business (gold tick) may leave food posts open
     var isBooking = !!($('food-is-booking') && $('food-is-booking').checked);
     var sel = document.querySelector('input[name="food-retention"]:checked');
     var wantsOpen = sel && sel.value === 'open';
@@ -195,7 +209,7 @@
     var meta = post.bookingMeta || {};
     var m = ensureModal('booking-modal',
       '<div class="flex justify-between items-center"><div><h3 class="text-base font-black text-white">📅 Book ' + esc(post.foodName || 'pre-order') + '</h3>' +
-      '<p class="text-[10px] text-gray-400">From ' + esc(post.authorName) + (post.verified ? window.blueTick(12) : '') + '</p></div>' +
+      '<p class="text-[10px] text-gray-400">From ' + esc(post.authorName) + window.vTicks(post.verified, post.businessVerified, 12) + '</p></div>' +
       '<button onclick="document.getElementById(\'booking-modal\').classList.add(\'hidden\')" class="text-gray-400 text-lg font-black">✕</button></div>' +
       '<div class="flex flex-col gap-3">' +
         '<div class="flex flex-col gap-1"><label class="label-sm">Date and time you need it</label><input type="datetime-local" id="bk-when" class="inp" min="' + minDateTime(post) + '"><p class="text-[10px] text-gray-500">Book at least ' + (meta.leadHours || 24) + ' hours ahead.</p></div>' +
