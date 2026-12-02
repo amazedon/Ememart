@@ -10422,6 +10422,7 @@ function switchFinanceTab(tab){
 let _banksLoaded = false;
 
 async function openWithdrawModal(){
+  setTimeout(()=>{ try{ updateWithdrawFeeNote(); }catch(e){} }, 0);
   if(!state.session){ showPopupNotif('🔐','Sign In','Please sign in first.'); return; }
   const wBal = el('withdraw-balance-display');
   if(wBal) wBal.textContent = fmtCurrency(state.session.balance);
@@ -10445,6 +10446,21 @@ async function openWithdrawModal(){
   }
 }
 
+function withdrawFeeParts(amountNaira){
+  const R = window.RULES || {};
+  const k = Math.round(amountNaira * 100);
+  const squad = R.wdSquadKobo == null ? 5000 : R.wdSquadKobo;
+  const own = Math.round((R.wdFlatKobo || 0) + k * (R.wdPct || 0) / 100);
+  return { squad, own, total: squad + own, net: k - squad - own };
+}
+function updateWithdrawFeeNote(){
+  const n = el('withdraw-fee-note'); if(!n) return;
+  const a = parseFloat(el('withdraw-amount')?.value) || 0;
+  const m = (window.RULES && window.RULES.minWithdraw) || 1000;
+  if(!a){ n.textContent = 'Minimum withdrawal ₦' + m.toLocaleString() + '. Charges are taken from the amount you withdraw.'; return; }
+  const f = withdrawFeeParts(a), N = x => '₦' + (x/100).toLocaleString(undefined,{maximumFractionDigits:2});
+  n.textContent = 'Charges ' + N(f.total) + ' (bank transfer ' + N(f.squad) + (f.own ? ' + service fee ' + N(f.own) : '') + '). You receive ' + N(Math.max(0, f.net)) + '.';
+}
 async function processWithdrawal(){
   const amount = parseFloat(el('withdraw-amount')?.value) || 0;
   const bankSel = el('withdraw-bank');
@@ -10457,7 +10473,7 @@ async function processWithdrawal(){
   if(!bank_code){ showPopupNotif('⚠️','Select Bank','Please select your bank.'); return; }
   if(!account_no || account_no.length !== 10){ showPopupNotif('⚠️','Invalid Account','Enter a valid 10-digit account number.'); return; }
   if(!account_name){ showPopupNotif('⚠️','Account Name Required','Enter the bank and 10-digit account number and wait for the account name to appear.'); return; }
-  const _minW = (window.RULES&&window.RULES.minWithdraw)||100;
+  const _minW = (window.RULES&&window.RULES.minWithdraw)||1000;
   if(!amount || amount < _minW){ showPopupNotif('⚠️','Invalid Amount','Minimum withdrawal is ₦'+_minW.toLocaleString()+'.'); return; }
 
   if(isPinSet() && !window._bioPayload){
@@ -15290,7 +15306,8 @@ function applyBalanceVisibility(){
     </div>
     <div class="flex flex-col gap-1">
       <label class="label-sm">Amount (₦)</label>
-      <input type="number" id="withdraw-amount" placeholder="Enter amount" class="inp" min="100">
+      <input type="number" id="withdraw-amount" placeholder="Enter amount" class="inp" min="100" oninput="updateWithdrawFeeNote()">
+      <div id="withdraw-fee-note" class="text-[10px] text-gray-400 font-bold"></div>
     </div>
     <div class="flex flex-col gap-1">
       <label class="label-sm">🔐 Transaction PIN</label>
@@ -19556,7 +19573,7 @@ function requirePin(action, callback){
 <script src="rules.js?v=20261202c"></script>
 <script src="backend.js?v=20261202c"></script>
 <script src="posts-live.js?v=20261202a"></script>
-<script src="orders-live.js?v=20261201d"></script>
+<script src="orders-live.js?v=20261202a"></script>
 <script src="programs-live.js?v=20261202b"></script>
 <script src="partners-live.js?v=20261118a"></script>
 <script src="notifications-live.js?v=20261130a"></script>
