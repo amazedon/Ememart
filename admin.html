@@ -3,6 +3,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://jjiiuwhybqagorygfarh.supabase.co wss://jjiiuwhybqagorygfarh.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>if (window.top !== window.self) { try { window.top.location = window.self.location; } catch (e) { document.documentElement.innerHTML = ''; } }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Ememart Admin</title>
@@ -104,9 +107,34 @@ async function api(method, path, body) {
   } catch (e) { return { ok: false, error: 'Connection failed' }; }
   var data = {}; try { data = await res.json(); } catch (e) {}
   data._ok = res.ok; data._status = res.status; if (!res.ok) data._err = data.error || data.message || data.msg || 'Request failed';
+  if (data.error === 'mfa_required') data._err = 'Two-step sign-in is required. Sign out, sign in again and enter your authenticator code. If you have not set it up yet, open Settings > Security.';
   return data;
 }
 function say(msg, bad) { alert(msg); }
+
+// ---- two-step sign-in (authenticator app) -----------------------------------------------------
+// If this admin has set up an authenticator app, a 6-digit code is asked for after the password.
+async function mfaGate() {
+  try {
+    var aal = (await sb.auth.mfa.getAuthenticatorAssuranceLevel()).data || {};
+    if (aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+      var fs = (await sb.auth.mfa.listFactors()).data || {};
+      var f = (fs.totp || []).filter(function (x) { return x.status === 'verified'; })[0];
+      if (!f) return true;
+      for (var tries = 0; tries < 5; tries++) {
+        var code = await ask('Enter the 6-digit code from your authenticator app:');
+        if (!code) { await sb.auth.signOut(); location.reload(); return false; }
+        var ch = await sb.auth.mfa.challenge({ factorId: f.id });
+        if (ch.error) { say('Could not start the check. Try again.'); continue; }
+        var v = await sb.auth.mfa.verify({ factorId: f.id, challengeId: ch.data.id, code: String(code).trim() });
+        if (!v.error) return true;
+        say('That code was not right. Try again.');
+      }
+      await sb.auth.signOut(); location.reload(); return false;
+    }
+  } catch (e) { /* if the check itself cannot run, the server still refuses admin calls when two-step is required */ }
+  return true;
+}
 
 // ---- sign in / out ---------------------------------------------------------------------------
 async function boot() {
@@ -114,6 +142,7 @@ async function boot() {
   if (!s) { $('login').classList.remove('hidden'); $('app').classList.add('hidden'); return; }
   var me = await api('GET', '/me');
   ROLE = me.admin_role || null;
+  if (ROLE && !(await mfaGate())) return;
   if (!ROLE) { await sb.auth.signOut(); $('l-err').textContent = (me && (me._err || me.error)) ? ('Server said: ' + (me._err || me.error) + (me._status ? ' (code ' + me._status + ')' : '')) : 'This email is not an admin account. Sign in with the email that was made an admin.'; $('login').classList.remove('hidden'); $('app').classList.add('hidden'); return; }
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   $('who').textContent = (me.profile && me.profile.full_name || '') + ' (' + ROLE.replace('_', ' ') + ')';
@@ -559,7 +588,7 @@ VIEWS.settings = async function () {
     wlBox('unverified', 'Accounts without the blue tick') + wlBox('verified', 'Verified accounts') +
     '<h4 style="margin:10px 0 6px">Smallest amounts and discounts</h4>' +
     nb('data-rl="min_fund_kobo"', 'Smallest amount to add (naira)', rl.min_fund_kobo, 100) + nb('data-rl="min_withdraw_kobo"', 'Smallest withdrawal (naira)', rl.min_withdraw_kobo, 100) +
-    '<h4 style="margin:10px 0 6px">Withdrawal charges (paid by the person withdrawing, taken out of the amount)</h4>' +
+    '<h4 style="margin:10px 0 6px">Withdrawal charges (paid by the person withdrawing, added on top of the amount)</h4>' +
     nb('data-rl="withdraw_squad_fee_kobo"', 'Bank transfer fee Squad charges you (naira)', rl.withdraw_squad_fee_kobo == null ? 5000 : rl.withdraw_squad_fee_kobo, 1) + nb('data-rl="withdraw_fee_flat_kobo"', 'Your own flat fee per withdrawal (naira)', rl.withdraw_fee_flat_kobo || 0, 1) +
     '<label style="display:inline-block;margin:0 14px 10px 0">Your own fee as a percent of the amount (%)<br><input data-rl="withdraw_fee_pct" type="number" min="0" max="20" step="0.1" value="' + (rl.withdraw_fee_pct || 0) + '" style="width:140px"></label>' +
     '<label style="display:inline-block;margin:0 14px 10px 0">Boost discount for Pro and Premium (%)<br><input data-rl="boost_discount_pct" data-pct="1" type="number" min="0" max="100" step="1" value="' + (rl.boost_discount_pct == null ? 50 : rl.boost_discount_pct) + '" style="width:140px"></label>' +
@@ -653,7 +682,45 @@ VIEWS.settings = async function () {
       bonus_kobo: Math.round(Number($('pr-dep-bonus').value || 0) * 100) } });
     alert(x._ok ? 'Saved.' : x._err);
   };
+  if (ROLE === 'super_admin') await securityCard();
 };
+
+// Security settings: authenticator app for this admin, and the rules that protect money.
+async function securityCard() {
+  var sec = await api('GET', '/admin/settings/security'); var S = (sec && sec.settings) || { admin_require_mfa: false, pin_change_cooldown_hours: 24 };
+  var fs = (await sb.auth.mfa.listFactors()).data || {};
+  var has = (fs.totp || []).some(function (x) { return x.status === 'verified'; });
+  var box = document.createElement('div'); box.className = 'card'; box.style.marginTop = '14px';
+  box.innerHTML = '<h3>Security</h3>' +
+    '<p class="mute">Two-step sign-in asks for a 6-digit code from an app such as Google Authenticator. Even if someone learns your password, they cannot open this dashboard.</p>' +
+    '<p>Your two-step sign-in: <b class="' + (has ? 'ok' : 'bad') + '">' + (has ? 'ON for your account' : 'not set up') + '</b></p>' +
+    (has ? '' : '<div><button class="btn ok" id="sec-enroll">Set up two-step sign-in</button></div><div id="sec-enroll-box"></div>') +
+    '<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">' +
+    '<label style="display:block;margin-bottom:10px"><input type="checkbox" id="sec-mfa"' + (S.admin_require_mfa ? ' checked' : '') + '> Require two-step sign-in for every admin (turn on only after you have set it up above, and every other admin has too)</label>' +
+    '<label style="display:inline-block;margin:0 14px 10px 0">After someone changes or resets their PIN, block sending money out for (hours, 0 = off)<br><input id="sec-cool" type="number" min="0" max="168" step="1" value="' + (S.pin_change_cooldown_hours == null ? 24 : S.pin_change_cooldown_hours) + '" style="width:140px"></label>' +
+    '<div><button class="btn ok" id="sec-save">Save security settings</button></div>';
+  $('view').appendChild(box);
+  if (!has) $('sec-enroll').onclick = async function () {
+    var e = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Ememart admin ' + Date.now() });
+    if (e.error) { say(e.error.message); return; }
+    var qr = e.data.totp.qr_code;
+    $('sec-enroll-box').innerHTML = '<p>1. Open your authenticator app and scan this picture.</p><img alt="QR code" style="width:200px;height:200px;background:#fff;padding:6px;border-radius:8px" src="' + esc(qr) + '">' +
+      '<p class="mute">Cannot scan? Type this key into the app: <b>' + esc(e.data.totp.secret) + '</b></p><p>2. Type the 6-digit code the app shows:</p>' +
+      '<div class="row"><input id="sec-code" inputmode="numeric" maxlength="6" placeholder="123456" style="width:140px"><button class="btn ok" id="sec-verify">Confirm</button></div>';
+    $('sec-verify').onclick = async function () {
+      var ch = await sb.auth.mfa.challenge({ factorId: e.data.id });
+      if (ch.error) { say(ch.error.message); return; }
+      var v = await sb.auth.mfa.verify({ factorId: e.data.id, challengeId: ch.data.id, code: $('sec-code').value.trim() });
+      if (v.error) { say('That code was not right. Try again.'); return; }
+      say('Two-step sign-in is now ON for your account.'); VIEWS.settings();
+    };
+  };
+  $('sec-save').onclick = async function () {
+    if ($('sec-mfa').checked && !has) { say('Set up two-step sign-in for your own account first, or you would lock yourself out.'); return; }
+    var x = await api('PUT', '/admin/settings/security', { admin_require_mfa: $('sec-mfa').checked, pin_change_cooldown_hours: Math.round(Number($('sec-cool').value || 0)) });
+    say(x._ok ? 'Saved.' : x._err);
+  };
+}
 
 // ---- live chat inbox -------------------------------------------------------------------------
 var SUP = { status: 'open', id: null, timer: null };
