@@ -208,7 +208,7 @@
       role: role, username: p.username || '', role_changes: p.role_changes || 0, balance: Number(me.balance_kobo || 0) / 100, wallet_balance: Number(me.balance_kobo || 0) / 100,
       town: meta.town || '', lga: meta.lga || '', state: meta.state || '', business: p.business || meta.business || '',
       accountNum: 'EM-' + authUser.id.slice(0, 8).toUpperCase(),
-      verified: !!p.verified, vendorTier: p.tier || 'free', has_pin: !!me.has_pin, name_locked: !!me.name_locked, admin_role: me.admin_role || null,
+      verified: !!p.verified, businessVerified: !!p.business_verified, vendorTier: p.tier || 'free', has_pin: !!me.has_pin, name_locked: !!me.name_locked, admin_role: me.admin_role || null,
       avatar: meta.avatar_url || meta.picture || null,
     };
   }
@@ -444,11 +444,15 @@
 
   window.submitVerification = async function (v) {
     try {
+      if (!v.docFile) return { success: false, message: 'Upload a photo of your ID first.' };
+      if (v.kind === 'cac' && !v.extraFile) return { success: false, message: 'Upload your CAC Status Report or MEMART.' };
       const document_path = await uploadPrivate(v.docFile, 'doc');
+      const extra_document_path = await uploadPrivate(v.extraFile, 'status-report');
+      if (!document_path) return { success: false, message: 'The ID photo did not upload. Try again.' };
       const selfie_path = await uploadPrivate(v.selfieFile, 'selfie');
       return await callApi('POST', '/verification', {
         kind: v.kind, document_number: v.number,
-        document_path: document_path || undefined, selfie_path: selfie_path || undefined,
+        document_path: document_path || undefined, selfie_path: selfie_path || undefined, extra_document_path: extra_document_path || undefined,
       });
     } catch (e) { return { success: false, message: 'Upload failed: ' + ((e && e.message) || 'try again') }; }
   };
