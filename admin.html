@@ -159,6 +159,7 @@ function view(html) { $('view').innerHTML = html; }
 async function ask(msg) { var r = await uiPrompt(msg); return r && r.trim() ? r.trim() : null; }
 
 // ---- verification ----------------------------------------------------------------------------
+var KINDNAME = { nin: 'NIN · identity', voters_card: "Voter's card · identity", drivers_license: "Driver's licence · identity", passport: 'Passport · identity', license: 'Licence · identity', cac: 'CAC · BUSINESS' };
 VIEWS.verifications = async function (status) {
   status = status || 'pending';
   var r = await api('GET', '/admin/verifications?status=' + status);
@@ -168,7 +169,7 @@ VIEWS.verifications = async function (status) {
   view('<div class="row" style="margin-bottom:10px">' + tabs + '</div><h3>' + status[0].toUpperCase() + status.slice(1) + ' ID checks (' + list.length + ')</h3>' + (list.length ? '' : '<p class="mute">Nothing here.</p>') +
     list.map(function (v) {
       var p = v.profiles || {}, isImg = safeUrl(v.document_url) && !/\.pdf(\?|$)/i.test(v.document_path || '');
-      return '<div class="card"><div class="row"><b class="grow">' + esc(p.full_name) + '</b><span class="mute">' + esc(String(v.kind).toUpperCase()) + ' · ' + esc(when(v.created_at)) + '</span></div>' +
+      return '<div class="card"><div class="row"><b class="grow">' + esc(p.full_name) + '</b><span class="mute">' + esc(KINDNAME[v.kind] || String(v.kind).toUpperCase()) + ' · ' + esc(when(v.created_at)) + '</span></div>' +
         '<div class="mute">' + esc(p.email) + ' · ' + esc(p.phone) + ' · ' + esc(p.role) + '</div>' +
         '<p>ID number: <b style="font-size:16px">' + esc(v.document_number || 'not given') + '</b></p>' +
         (safeUrl(v.document_url) ? (isImg ? '<a target="_blank" rel="noopener" href="' + esc(v.document_url) + '"><img src="' + esc(v.document_url) + '" alt="ID card" style="max-width:100%;max-height:320px;border-radius:10px;border:1px solid var(--line);display:block;margin:6px 0"></a>' : '<p><a target="_blank" rel="noopener" href="' + esc(v.document_url) + '">Open the ID document (PDF)</a></p>') : '<p class="bad">No ID photo was uploaded.</p>') +
@@ -254,12 +255,12 @@ VIEWS.users = function () {
     var money = r.can_see_money;
     $('ul').innerHTML = '<div class="mute">' + (r.users || []).length + ' shown (newest first, up to 100)</div><div style="overflow-x:auto"><table><tr><th>Name</th><th>Contact</th><th>Role</th>' + (money ? '<th>Wallet</th><th>Deposited</th>' : '') + '<th>Status</th><th></th></tr>' + (r.users || []).map(function (u) {
       var banned = u.status !== 'active';
-      return '<tr><td>' + esc(u.full_name) + (u.verified ? ' <span class="ok">✔ verified</span>' : '') + '<br><span class="mute">Joined ' + esc(when(u.created_at)) + '</span></td><td class="mute">' + esc(u.email) + '<br>' + esc(u.phone) + '</td><td>' + esc(u.role) + '<br><span class="mute">' + esc(u.tier) + '</span></td>' +
+      return '<tr><td>' + esc(u.full_name) + (u.verified ? ' <span class="ok">✔ verified user</span>' : '') + (u.business_verified ? ' <span style="color:#e0a800;font-weight:700">✔ verified business</span>' : '') + '<br><span class="mute">Joined ' + esc(when(u.created_at)) + '</span></td><td class="mute">' + esc(u.email) + '<br>' + esc(u.phone) + '</td><td>' + esc(u.role) + '<br><span class="mute">' + esc(u.tier) + '</span></td>' +
         (money ? '<td><b>' + naira(u.balance_kobo) + '</b></td><td>' + naira(u.deposited_kobo) + '<br><span class="mute">' + esc(u.deposit_count || 0) + ' deposits</span></td>' : '') +
         '<td class="' + (banned ? 'bad' : 'ok') + '">' + (banned ? 'BANNED' : 'active') + (banned && u.suspended_reason ? '<br><span class="mute">' + esc(u.suspended_reason) + '</span>' : '') + '</td><td><div class="row">' +
         (banned ? '<button class="btn ok" data-s="active" data-id="' + esc(u.id) + '">Unban</button>' : '<button class="btn bad" data-s="suspended" data-id="' + esc(u.id) + '">Ban</button>') +
         (money ? '<button class="btn" data-tx="1" data-id="' + esc(u.email || u.phone || u.full_name) + '">Transactions</button>' : '') +
-        (u.verified ? '<button class="btn" data-rv="1" data-id="' + esc(u.id) + '">Remove tick</button>' : '') + '<button class="btn" data-em="1" data-cur="' + esc(u.email) + '" data-id="' + esc(u.id) + '">Change email</button></div></td></tr>';
+        (u.verified ? '<button class="btn" data-rv="1" data-id="' + esc(u.id) + '">Remove blue tick</button>' : '') + (u.business_verified ? '<button class="btn" data-rv="2" data-id="' + esc(u.id) + '">Remove gold tick</button>' : '') + '<button class="btn" data-em="1" data-cur="' + esc(u.email) + '" data-id="' + esc(u.id) + '">Change email</button></div></td></tr>';
     }).join('') + '</table></div>';
   }
   $('ugo').onclick = go; $('uq').onkeydown = function (e) { if (e.key === 'Enter') go(); };
@@ -273,8 +274,9 @@ VIEWS.users = function () {
       if (!z2._ok) return say(z2._err); say('Email changed to ' + z2.email + '. The user can sign in with it now.'); return go();
     }
     if (b.dataset.rv) {
-      var why = await ask('Reason for removing the blue tick:'); if (!why) return;
-      var y = await api('POST', '/admin/users/' + b.dataset.id + '/revoke-verification', { reason: why });
+      var biz = b.dataset.rv === '2';
+      var why = await ask('Reason for removing the ' + (biz ? 'gold (business)' : 'blue') + ' tick:'); if (!why) return;
+      var y = await api('POST', '/admin/users/' + b.dataset.id + '/revoke-verification', { reason: why, track: biz ? 'business' : 'identity' });
       if (!y._ok) return say(y._err); return go();
     }
     var reason = b.dataset.s === 'suspended' ? await ask('Reason for banning (the user will see this):') : '';
@@ -557,6 +559,9 @@ VIEWS.settings = async function () {
     wlBox('unverified', 'Accounts without the blue tick') + wlBox('verified', 'Verified accounts') +
     '<h4 style="margin:10px 0 6px">Smallest amounts and discounts</h4>' +
     nb('data-rl="min_fund_kobo"', 'Smallest amount to add (naira)', rl.min_fund_kobo, 100) + nb('data-rl="min_withdraw_kobo"', 'Smallest withdrawal (naira)', rl.min_withdraw_kobo, 100) +
+    '<h4 style="margin:10px 0 6px">Withdrawal charges (paid by the person withdrawing, taken out of the amount)</h4>' +
+    nb('data-rl="withdraw_squad_fee_kobo"', 'Bank transfer fee Squad charges you (naira)', rl.withdraw_squad_fee_kobo == null ? 5000 : rl.withdraw_squad_fee_kobo, 1) + nb('data-rl="withdraw_fee_flat_kobo"', 'Your own flat fee per withdrawal (naira)', rl.withdraw_fee_flat_kobo || 0, 1) +
+    '<label style="display:inline-block;margin:0 14px 10px 0">Your own fee as a percent of the amount (%)<br><input data-rl="withdraw_fee_pct" type="number" min="0" max="20" step="0.1" value="' + (rl.withdraw_fee_pct || 0) + '" style="width:140px"></label>' +
     '<label style="display:inline-block;margin:0 14px 10px 0">Boost discount for Pro and Premium (%)<br><input data-rl="boost_discount_pct" data-pct="1" type="number" min="0" max="100" step="1" value="' + (rl.boost_discount_pct == null ? 50 : rl.boost_discount_pct) + '" style="width:140px"></label>' +
     '<div><button class="btn ok" id="wl-save">Save limits and rules</button></div>';
   document.querySelector('#st-save').closest('.card').insertAdjacentElement('afterend', wbx);
@@ -610,7 +615,7 @@ VIEWS.settings = async function () {
     var x = await api('PUT', '/admin/settings/programs', body);
     if (!x._ok) { alert(x._err); return; }
     var cur = Object.assign({}, window._rulesNow || {});
-    var rr = await api('PUT', '/admin/settings/rules', { min_fund_kobo: Math.round(Number((document.querySelector('[data-rl="min_fund_kobo"]') || {}).value || 1) * 100), min_withdraw_kobo: Math.round(Number((document.querySelector('[data-rl="min_withdraw_kobo"]') || {}).value || 1) * 100), boost_discount_pct: Math.round(Number((document.querySelector('[data-rl="boost_discount_pct"]') || {}).value || 50)), min_transfer_kobo: Math.round(nn('pg-min-xfer') * 100) });
+    var rr = await api('PUT', '/admin/settings/rules', { min_fund_kobo: Math.round(Number((document.querySelector('[data-rl="min_fund_kobo"]') || {}).value || 1) * 100), min_withdraw_kobo: Math.round(Number((document.querySelector('[data-rl="min_withdraw_kobo"]') || {}).value || 1) * 100), boost_discount_pct: Math.round(Number((document.querySelector('[data-rl="boost_discount_pct"]') || {}).value || 50)), min_transfer_kobo: Math.round(nn('pg-min-xfer') * 100), withdraw_squad_fee_kobo: Math.round(Number((document.querySelector('[data-rl="withdraw_squad_fee_kobo"]') || {}).value || 0) * 100), withdraw_fee_flat_kobo: Math.round(Number((document.querySelector('[data-rl="withdraw_fee_flat_kobo"]') || {}).value || 0) * 100), withdraw_fee_pct: Number((document.querySelector('[data-rl="withdraw_fee_pct"]') || {}).value || 0) });
     alert(rr._ok ? 'Saved. These apply straight away.' : rr._err);
   };
 
