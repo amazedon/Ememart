@@ -67,6 +67,9 @@
     p.authorName = esc(prof ? prof.full_name : 'Ememart user');
     p.authorRole = prof ? (prof.role === 'user' ? 'buyer' : prof.role) : p.authorRole;
     p.authorVerified = !!(prof && prof.verified);
+    p.verified = !!(prof && prof.verified);                       // blue tick: Verified user
+    p.businessVerified = !!(prof && prof.business_verified);      // gold tick: Verified business
+    try { (window.EM_VERIFY = window.EM_VERIFY || {})[row.author_id] = { v: p.verified, b: p.businessVerified }; } catch (e) {}
     p.location = esc(row.area || p.location || '');
     p.text = esc(row.type === 'food' || row.type === 'booking' ? (x.text || '') : (row.description || x.text || ''));
     p.ts = new Date(row.created_at).getTime();
