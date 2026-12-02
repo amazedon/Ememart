@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://jjiiuwhybqagorygfarh.supabase.co wss://jjiiuwhybqagorygfarh.supabase.co https://accounts.google.com https://api.cloudinary.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' https:; worker-src 'self'; manifest-src 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>if (window.top !== window.self) { try { window.top.location = window.self.location; } catch (e) { document.documentElement.innerHTML = ''; } }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Ememart — Hyperlocal Wire</title>
 <link rel="manifest" href="/manifest.json">
@@ -10451,15 +10454,15 @@ function withdrawFeeParts(amountNaira){
   const k = Math.round(amountNaira * 100);
   const squad = R.wdSquadKobo == null ? 5000 : R.wdSquadKobo;
   const own = Math.round((R.wdFlatKobo || 0) + k * (R.wdPct || 0) / 100);
-  return { squad, own, total: squad + own, net: k - squad - own };
+  return { squad, own, total: squad + own, charged: k + squad + own };
 }
 function updateWithdrawFeeNote(){
   const n = el('withdraw-fee-note'); if(!n) return;
   const a = parseFloat(el('withdraw-amount')?.value) || 0;
   const m = (window.RULES && window.RULES.minWithdraw) || 1000;
-  if(!a){ n.textContent = 'Minimum withdrawal ₦' + m.toLocaleString() + '. Charges are taken from the amount you withdraw.'; return; }
+  if(!a){ n.textContent = 'Minimum withdrawal ₦' + m.toLocaleString() + '. Charges are added to the amount you withdraw.'; return; }
   const f = withdrawFeeParts(a), N = x => '₦' + (x/100).toLocaleString(undefined,{maximumFractionDigits:2});
-  n.textContent = 'Charges ' + N(f.total) + ' (bank transfer ' + N(f.squad) + (f.own ? ' + service fee ' + N(f.own) : '') + '). You receive ' + N(Math.max(0, f.net)) + '.';
+  n.textContent = 'Charges ' + N(f.total) + ' (bank transfer ' + N(f.squad) + (f.own ? ' + service fee ' + N(f.own) : '') + ') are added. Your wallet pays ' + N(f.charged) + ' and your bank receives ' + N(a*100) + '.';
 }
 async function processWithdrawal(){
   const amount = parseFloat(el('withdraw-amount')?.value) || 0;
@@ -19573,7 +19576,7 @@ function requirePin(action, callback){
 <script src="rules.js?v=20261202c"></script>
 <script src="backend.js?v=20261202c"></script>
 <script src="posts-live.js?v=20261202a"></script>
-<script src="orders-live.js?v=20261202a"></script>
+<script src="orders-live.js?v=20261202b"></script>
 <script src="programs-live.js?v=20261202b"></script>
 <script src="partners-live.js?v=20261118a"></script>
 <script src="notifications-live.js?v=20261130a"></script>
