@@ -114,7 +114,7 @@ async function boot() {
   if (!s) { $('login').classList.remove('hidden'); $('app').classList.add('hidden'); return; }
   var me = await api('GET', '/me');
   ROLE = me.admin_role || null;
-  if (!ROLE) { await sb.auth.signOut(); $('l-err').textContent = (me && (me._err || me.error)) ? ('Server said: ' + (me._err || me.error) + (me._status ? ' (code ' + me._status + ')' : '')) : 'This account is not an admin.'; $('login').classList.remove('hidden'); $('app').classList.add('hidden'); return; }
+  if (!ROLE) { await sb.auth.signOut(); $('l-err').textContent = (me && (me._err || me.error)) ? ('Server said: ' + (me._err || me.error) + (me._status ? ' (code ' + me._status + ')' : '')) : 'This email is not an admin account. Sign in with the email that was made an admin.'; $('login').classList.remove('hidden'); $('app').classList.add('hidden'); return; }
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   $('who').textContent = (me.profile && me.profile.full_name || '') + ' (' + ROLE.replace('_', ' ') + ')';
   buildTabs();
@@ -129,6 +129,7 @@ $('out').onclick = async function () { await sb.auth.signOut(); location.reload(
 
 // ---- tabs (only what this admin role may use) ------------------------------------------------
 var TABS = [
+  ['overview', 'Overview', ['super_admin', 'verification_reviewer', 'support', 'finance']],
   ['verifications', 'Verification', ['super_admin', 'verification_reviewer']],
   ['roles', 'Rider / artisan requests', ['super_admin', 'verification_reviewer']],
   ['support', 'Live chat', ['super_admin', 'support']],
@@ -158,27 +159,37 @@ function view(html) { $('view').innerHTML = html; }
 async function ask(msg) { var r = await uiPrompt(msg); return r && r.trim() ? r.trim() : null; }
 
 // ---- verification ----------------------------------------------------------------------------
-VIEWS.verifications = async function () {
-  var r = await api('GET', '/admin/verifications?status=pending');
+VIEWS.verifications = async function (status) {
+  status = status || 'pending';
+  var r = await api('GET', '/admin/verifications?status=' + status);
   if (!r._ok) return view('<p class="bad">' + esc(r._err) + '</p>');
   var list = r.requests || [];
-  view('<h3>Pending verification (' + list.length + ')</h3>' + (list.length ? '' : '<p class="mute">Nothing waiting.</p>') +
+  var tabs = ['pending', 'approved', 'rejected'].map(function (t) { return '<button class="btn' + (t === status ? ' ok' : '') + '" data-vt="' + t + '">' + t[0].toUpperCase() + t.slice(1) + '</button>'; }).join('');
+  view('<div class="row" style="margin-bottom:10px">' + tabs + '</div><h3>' + status[0].toUpperCase() + status.slice(1) + ' ID checks (' + list.length + ')</h3>' + (list.length ? '' : '<p class="mute">Nothing here.</p>') +
     list.map(function (v) {
-      var p = v.profiles || {};
+      var p = v.profiles || {}, isImg = safeUrl(v.document_url) && !/\.pdf(\?|$)/i.test(v.document_path || '');
       return '<div class="card"><div class="row"><b class="grow">' + esc(p.full_name) + '</b><span class="mute">' + esc(String(v.kind).toUpperCase()) + ' · ' + esc(when(v.created_at)) + '</span></div>' +
         '<div class="mute">' + esc(p.email) + ' · ' + esc(p.phone) + ' · ' + esc(p.role) + '</div>' +
-        '<p>Document number: <b>' + esc(v.document_number || 'not given') + '</b></p>' +
-        '<div class="row">' + (safeUrl(v.document_url) ? '<a target="_blank" rel="noopener" href="' + esc(v.document_url) + '">Open document</a>' : '') +
-        (safeUrl(v.selfie_url) ? '<a target="_blank" rel="noopener" href="' + esc(v.selfie_url) + '">Open selfie</a>' : '') + '</div>' +
-        '<div class="row" style="margin-top:10px"><button class="btn ok" data-a="approve" data-id="' + esc(v.id) + '">Approve</button>' +
-        '<button class="btn bad" data-a="reject" data-id="' + esc(v.id) + '">Reject</button></div></div>';
+        '<p>ID number: <b style="font-size:16px">' + esc(v.document_number || 'not given') + '</b></p>' +
+        (safeUrl(v.document_url) ? (isImg ? '<a target="_blank" rel="noopener" href="' + esc(v.document_url) + '"><img src="' + esc(v.document_url) + '" alt="ID card" style="max-width:100%;max-height:320px;border-radius:10px;border:1px solid var(--line);display:block;margin:6px 0"></a>' : '<p><a target="_blank" rel="noopener" href="' + esc(v.document_url) + '">Open the ID document (PDF)</a></p>') : '<p class="bad">No ID photo was uploaded.</p>') +
+        (v.kind === 'cac' ? (safeUrl(v.extra_url) ? '<div class="mute">CAC Status Report / MEMART</div>' + (/\.pdf(\?|$)/i.test(v.extra_document_path || '') ? '<p><a target="_blank" rel="noopener" href="' + esc(v.extra_url) + '">Open the Status Report / MEMART (PDF)</a></p>' : '<a target="_blank" rel="noopener" href="' + esc(v.extra_url) + '"><img src="' + esc(v.extra_url) + '" alt="Status report" style="max-width:100%;max-height:320px;border-radius:10px;border:1px solid var(--line);display:block;margin:6px 0"></a>') : '<p class="bad">No Status Report or MEMART was uploaded.</p>') : '') +
+        (safeUrl(v.selfie_url) ? '<div class="mute">Selfie</div><a target="_blank" rel="noopener" href="' + esc(v.selfie_url) + '"><img src="' + esc(v.selfie_url) + '" alt="Selfie" style="max-width:160px;border-radius:10px;border:1px solid var(--line);display:block;margin:6px 0"></a>' : '') +
+        (status === 'pending'
+          ? '<label class="mute" style="display:block;margin-top:8px">Note to the user (required when rejecting; shown in their notifications)</label><textarea id="vn-' + esc(v.id) + '" rows="2" style="width:100%" placeholder="e.g. The photo is blurry. Please upload a clear photo of the whole card."></textarea>' +
+            '<div class="row" style="margin-top:10px"><button class="btn ok" data-a="approve" data-id="' + esc(v.id) + '">Accept ID</button><button class="btn bad" data-a="reject" data-id="' + esc(v.id) + '">Reject ID</button></div>'
+          : '<p class="mute">Reviewed ' + esc(when(v.reviewed_at)) + (v.reject_reason ? '<br>Note sent to user: ' + esc(v.reject_reason) : '') + '</p>') + '</div>';
     }).join(''));
   $('view').onclick = async function (e) {
+    var t = e.target.closest('button[data-vt]'); if (t) return VIEWS.verifications(t.dataset.vt);
     var b = e.target.closest('button[data-a]'); if (!b) return;
-    var approve = b.dataset.a === 'approve', reason = null;
-    if (!approve) { reason = await ask('Reason for rejecting (the user will see this):'); if (!reason) return; }
-    var x = await api('POST', '/admin/verifications/' + b.dataset.id + '/review', { approve: approve, reason: reason || undefined });
-    if (!x._ok) return say(x._err); VIEWS.verifications();
+    var approve = b.dataset.a === 'approve', note = ($('vn-' + b.dataset.id) || {}).value || '';
+    note = note.trim();
+    if (!approve && !note) return say('Write a note first. The person will see why the ID was rejected.');
+    b.disabled = true;
+    var x = await api('POST', '/admin/verifications/' + b.dataset.id + '/review', { approve: approve, reason: note || undefined });
+    if (!x._ok) { b.disabled = false; return say(x._err); }
+    say(approve ? 'ID accepted. The user got the blue tick and a notification.' : 'ID rejected. The user got your note as a notification.');
+    VIEWS.verifications(status);
   };
 };
 
@@ -236,20 +247,25 @@ VIEWS.disputes = async function () {
 
 // ---- users -----------------------------------------------------------------------------------
 VIEWS.users = function () {
-  view('<div class="row"><input id="uq" class="grow" placeholder="Search name, phone or email"><button class="btn ok" id="ugo">Search</button></div><div id="ul"></div>');
+  view('<div class="row"><input id="uq" class="grow" placeholder="Search name, phone or email"><select id="ust"><option value="">All</option><option value="suspended">Banned only</option></select><button class="btn ok" id="ugo">Search</button></div><div id="ul"></div>');
   async function go() {
-    var r = await api('GET', '/admin/users?q=' + encodeURIComponent($('uq').value));
+    var r = await api('GET', '/admin/users?q=' + encodeURIComponent($('uq').value) + '&status=' + $('ust').value);
     if (!r._ok) return $('ul').innerHTML = '<p class="bad">' + esc(r._err) + '</p>';
-    $('ul').innerHTML = '<table><tr><th>Name</th><th>Contact</th><th>Role</th><th>Status</th><th></th></tr>' + (r.users || []).map(function (u) {
-      return '<tr><td>' + esc(u.full_name) + (u.verified ? ' <span class="ok">✔ verified</span>' : '') + '</td><td class="mute">' + esc(u.email) + '<br>' + esc(u.phone) + '</td><td>' + esc(u.role) + '<br><span class="mute">' + esc(u.tier) + '</span></td>' +
-        '<td class="' + (u.status === 'active' ? 'ok' : 'bad') + '">' + esc(u.status) + '</td><td><div class="row">' +
-        (u.status === 'active' ? '<button class="btn bad" data-s="suspended" data-id="' + esc(u.id) + '">Suspend</button>' : '<button class="btn ok" data-s="active" data-id="' + esc(u.id) + '">Restore</button>') +
+    var money = r.can_see_money;
+    $('ul').innerHTML = '<div class="mute">' + (r.users || []).length + ' shown (newest first, up to 100)</div><div style="overflow-x:auto"><table><tr><th>Name</th><th>Contact</th><th>Role</th>' + (money ? '<th>Wallet</th><th>Deposited</th>' : '') + '<th>Status</th><th></th></tr>' + (r.users || []).map(function (u) {
+      var banned = u.status !== 'active';
+      return '<tr><td>' + esc(u.full_name) + (u.verified ? ' <span class="ok">✔ verified</span>' : '') + '<br><span class="mute">Joined ' + esc(when(u.created_at)) + '</span></td><td class="mute">' + esc(u.email) + '<br>' + esc(u.phone) + '</td><td>' + esc(u.role) + '<br><span class="mute">' + esc(u.tier) + '</span></td>' +
+        (money ? '<td><b>' + naira(u.balance_kobo) + '</b></td><td>' + naira(u.deposited_kobo) + '<br><span class="mute">' + esc(u.deposit_count || 0) + ' deposits</span></td>' : '') +
+        '<td class="' + (banned ? 'bad' : 'ok') + '">' + (banned ? 'BANNED' : 'active') + (banned && u.suspended_reason ? '<br><span class="mute">' + esc(u.suspended_reason) + '</span>' : '') + '</td><td><div class="row">' +
+        (banned ? '<button class="btn ok" data-s="active" data-id="' + esc(u.id) + '">Unban</button>' : '<button class="btn bad" data-s="suspended" data-id="' + esc(u.id) + '">Ban</button>') +
+        (money ? '<button class="btn" data-tx="1" data-id="' + esc(u.email || u.phone || u.full_name) + '">Transactions</button>' : '') +
         (u.verified ? '<button class="btn" data-rv="1" data-id="' + esc(u.id) + '">Remove tick</button>' : '') + '<button class="btn" data-em="1" data-cur="' + esc(u.email) + '" data-id="' + esc(u.id) + '">Change email</button></div></td></tr>';
-    }).join('') + '</table>';
+    }).join('') + '</table></div>';
   }
   $('ugo').onclick = go; $('uq').onkeydown = function (e) { if (e.key === 'Enter') go(); };
   $('view').onclick = async function (e) {
     var b = e.target.closest('button[data-id]'); if (!b) return;
+    if (b.dataset.tx) { window._txq = b.dataset.id; return open('finance'); }
     if (b.dataset.em) {
       var ne = await ask('New sign-in email for this user (now: ' + b.dataset.cur + '):'); if (!ne) return;
       var why2 = await ask('Reason for the change (kept in the audit log):'); if (!why2) return;
@@ -261,7 +277,7 @@ VIEWS.users = function () {
       var y = await api('POST', '/admin/users/' + b.dataset.id + '/revoke-verification', { reason: why });
       if (!y._ok) return say(y._err); return go();
     }
-    var reason = b.dataset.s === 'suspended' ? await ask('Reason for suspending (the user will see this):') : '';
+    var reason = b.dataset.s === 'suspended' ? await ask('Reason for banning (the user will see this):') : '';
     if (b.dataset.s === 'suspended' && !reason) return;
     var x = await api('POST', '/admin/users/' + b.dataset.id + '/status', { status: b.dataset.s, reason: reason || undefined });
     if (!x._ok) return say(x._err); go();
@@ -269,20 +285,89 @@ VIEWS.users = function () {
   go();
 };
 
+// ---- overview --------------------------------------------------------------------------------
+VIEWS.overview = async function () {
+  var o = await api('GET', '/admin/overview');
+  if (!o._ok) return view('<p class="bad">' + esc(o._err) + '</p>');
+  function box(label, v, k) { return '<div class="card"' + (k ? ' style="cursor:pointer" data-go="' + k + '"' : '') + '><div class="mute">' + label + '</div><div class="big">' + esc(v) + '</div></div>'; }
+  view('<div class="grid">' + box('Users', o.users, 'users') + box('New today', o.new_today, 'users') + box('Banned', o.banned, 'users') +
+    (o.deposits_today_kobo != null ? box('Deposited today', naira(o.deposits_today_kobo) + ' (' + o.deposits_today_count + ')', 'finance') : '') +
+    box('Orders today', o.orders_today) + box('IDs waiting', o.pending_verifications, 'verifications') + box('Rider / artisan requests', o.pending_role_requests, 'roles') +
+    box('Open disputes', o.open_disputes, 'disputes') + (o.failed_withdrawals != null ? box('Failed withdrawals', o.failed_withdrawals, 'finance') + box('Pending withdrawals', o.pending_withdrawals, 'finance') : '') + '</div>');
+  $('view').onclick = function (e) { var c = e.target.closest('[data-go]'); if (c && VIEWS[c.dataset.go] && TABS.some(function (t) { return t[0] === c.dataset.go && t[2].indexOf(ROLE) >= 0; })) open(c.dataset.go); };
+};
+
 // ---- finance ---------------------------------------------------------------------------------
-VIEWS.finance = async function () {
-  var a = await api('GET', '/admin/finance/summary'), w = await api('GET', '/admin/finance/withdrawals');
-  if (!a._ok) return view('<p class="bad">' + esc(a._err) + '</p>');
-  view('<div class="grid">' +
-    '<div class="card"><div class="mute">User wallets</div><div class="big">' + naira(a.user_balances_kobo) + '</div></div>' +
-    '<div class="card"><div class="mute">Held in escrow</div><div class="big">' + naira(a.escrow_held_kobo) + '</div></div>' +
-    '<div class="card"><div class="mute">Platform fees earned</div><div class="big">' + naira(a.platform_fees_kobo) + '</div></div>' +
-    '<div class="card"><div class="mute">Pending withdrawals</div><div class="big">' + esc(a.pending_withdrawals) + '</div></div>' +
-    '<div class="card"><div class="mute">Open disputes</div><div class="big">' + esc(a.open_disputes) + '</div></div></div>' +
-    '<h3>Recent withdrawals</h3><div class="card"><table><tr><th>When</th><th>Amount</th><th>Account</th><th>Status</th></tr>' +
-    ((w.withdrawals || []).map(function (x) {
-      return '<tr><td>' + esc(when(x.created_at)) + '</td><td>' + naira(x.amount_kobo) + '</td><td>' + esc(x.account_name) + '<br><span class="mute">' + esc(x.bank_code) + ' ' + esc(x.account_number) + '</span></td><td class="' + (x.status === 'success' ? 'ok' : x.status === 'failed' ? 'bad' : 'warn') + '">' + esc(x.status) + '</td></tr>';
-    }).join('') || '<tr><td colspan="4" class="mute">None yet.</td></tr>') + '</table></div>');
+VIEWS.finance = async function (sec) {
+  sec = sec || (window._txq ? 'tx' : 'home');
+  var names = { home: 'Summary', tx: 'All transactions', dep: 'Deposits', wd: 'Withdrawals', fail: 'Failed withdrawals', wal: 'Wallets' };
+  var bar = '<div class="row" style="margin-bottom:12px">' + Object.keys(names).map(function (k) { return '<button class="btn' + (k === sec ? ' ok' : '') + '" data-sec="' + k + '">' + names[k] + '</button>'; }).join('') + '</div>';
+  var KIND = { funding: 'Deposit', withdrawal: 'Withdrawal', withdrawal_reversal: 'Withdrawal returned', escrow_hold: 'Paid for order', escrow_release: 'Order payment received', escrow_refund: 'Refund', fee: 'Fee', boost: 'Boost', tier: 'Plan', vtu: 'Airtime/bills', vtu_refund: 'Airtime refund', adjustment: 'Adjustment' };
+  function csv(name, rows) {
+    var t = rows.map(function (r) { return r.map(function (x) { return '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = name + '.csv'; a.click();
+  }
+  function reasonOf(t) { var m = t.meta || {}; return m.reason || m.note || ''; }
+  function txTable(list) {
+    return '<div style="overflow-x:auto"><table><tr><th>When</th><th>Who</th><th>Type</th><th>Amount</th><th>Balance after</th><th>Reference</th></tr>' + (list.map(function (t) {
+      var u = t.user || {};
+      return '<tr><td>' + esc(when(t.created_at)) + '</td><td>' + esc(u.full_name || t.user_id.slice(0, 8)) + '<br><span class="mute">' + esc(u.email || u.phone || '') + '</span></td><td>' + esc(KIND[t.kind] || t.kind) + (reasonOf(t) ? '<br><span class="mute">' + esc(reasonOf(t)) + '</span>' : '') + '</td><td class="' + (t.amount_kobo >= 0 ? 'ok' : 'bad') + '"><b>' + (t.amount_kobo >= 0 ? '+' : '') + naira(t.amount_kobo) + '</b></td><td>' + naira(t.balance_after) + '</td><td class="mute">' + esc(String(t.ref || '').slice(0, 24)) + '</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="mute">Nothing found.</td></tr>') + '</table></div>';
+  }
+  if (sec === 'home') {
+    var a = await api('GET', '/admin/finance/summary'); if (!a._ok) return view(bar + '<p class="bad">' + esc(a._err) + '</p>');
+    view(bar + '<div class="grid"><div class="card"><div class="mute">User wallets</div><div class="big">' + naira(a.user_balances_kobo) + '</div></div>' +
+      '<div class="card"><div class="mute">Held in escrow</div><div class="big">' + naira(a.escrow_held_kobo) + '</div></div>' +
+      '<div class="card"><div class="mute">Platform fees earned</div><div class="big">' + naira(a.platform_fees_kobo) + '</div></div>' +
+      '<div class="card"><div class="mute">Pending withdrawals</div><div class="big">' + esc(a.pending_withdrawals) + '</div></div>' +
+      '<div class="card"><div class="mute">Open disputes</div><div class="big">' + esc(a.open_disputes) + '</div></div></div>');
+  } else if (sec === 'tx' || sec === 'dep') {
+    var kind = sec === 'dep' ? 'funding' : '', q = window._txq || ''; window._txq = '';
+    view(bar + '<div class="row" style="margin-bottom:10px"><input id="tq" class="grow" placeholder="Search by name, email or phone" value="' + esc(q) + '">' +
+      (sec === 'tx' ? '<select id="tk"><option value="">All types</option>' + Object.keys(KIND).map(function (k) { return '<option value="' + k + '">' + KIND[k] + '</option>'; }).join('') + '</select>' : '') +
+      '<input id="tf" type="date"><input id="tt" type="date"><button class="btn ok" id="tgo">Search</button><button class="btn" id="tcsv">Download</button></div><div id="tl"></div><div id="tm"></div>');
+    var rows = [], off = 0;
+    async function load(more) {
+      if (!more) { rows = []; off = 0; }
+      var qs = '?offset=' + off + '&q=' + encodeURIComponent($('tq').value) + '&kind=' + (kind || ($('tk') ? $('tk').value : '')) + '&from=' + $('tf').value + '&to=' + $('tt').value;
+      var r = await api('GET', '/admin/finance/transactions' + qs);
+      if (!r._ok) return $('tl').innerHTML = '<p class="bad">' + esc(r._err) + '</p>';
+      rows = rows.concat(r.transactions || []); off = rows.length;
+      $('tl').innerHTML = txTable(rows); $('tm').innerHTML = r.more ? '<button class="btn" id="tmore">Show more</button>' : '';
+      if ($('tmore')) $('tmore').onclick = function () { load(true); };
+    }
+    $('tgo').onclick = function () { load(false); }; $('tq').onkeydown = function (e) { if (e.key === 'Enter') load(false); };
+    $('tcsv').onclick = function () { csv(sec === 'dep' ? 'deposits' : 'transactions', [['When', 'Name', 'Email', 'Phone', 'Type', 'Amount (naira)', 'Balance after (naira)', 'Reference']].concat(rows.map(function (t) { var u = t.user || {}; return [t.created_at, u.full_name, u.email, u.phone, KIND[t.kind] || t.kind, t.amount_kobo / 100, t.balance_after / 100, t.ref]; }))); };
+    load(false);
+  } else if (sec === 'wd' || sec === 'fail') {
+    var w = await api('GET', '/admin/finance/withdrawals' + (sec === 'fail' ? '?status=failed' : ''));
+    if (!w._ok) return view(bar + '<p class="bad">' + esc(w._err) + '</p>');
+    var wl = w.withdrawals || [];
+    view(bar + '<div class="row" style="margin-bottom:10px"><b class="grow">' + (sec === 'fail' ? 'Failed withdrawals' : 'Withdrawals') + ' (' + wl.length + ')</b><button class="btn" id="wcsv">Download</button></div><div style="overflow-x:auto"><table><tr><th>When</th><th>Who</th><th>Amount</th><th>Bank account</th><th>Status</th></tr>' +
+      (wl.map(function (x) {
+        var u = x.user || {};
+        return '<tr><td>' + esc(when(x.created_at)) + '</td><td>' + esc(u.full_name) + '<br><span class="mute">' + esc(u.email || u.phone || '') + '</span></td><td><b>' + naira(x.amount_kobo) + '</b></td><td>' + esc(x.account_name) + '<br><span class="mute">' + esc(x.bank_code) + ' ' + esc(x.account_number) + '</span></td><td class="' + (x.status === 'success' ? 'ok' : x.status === 'failed' ? 'bad' : 'mute') + '">' + esc(x.status) + (x.status === 'failed' ? '<br><span class="mute">money returned to wallet</span>' : '') + '</td></tr>';
+      }).join('') || '<tr><td colspan="5" class="mute">None.</td></tr>') + '</table></div>');
+    $('wcsv').onclick = function () { csv('withdrawals', [['When', 'Name', 'Email', 'Amount (naira)', 'Bank', 'Account number', 'Account name', 'Status']].concat(wl.map(function (x) { var u = x.user || {}; return [x.created_at, u.full_name, u.email, x.amount_kobo / 100, x.bank_code, x.account_number, x.account_name, x.status]; }))); };
+  } else if (sec === 'wal') {
+    view(bar + '<div class="row" style="margin-bottom:10px"><input id="wq" class="grow" placeholder="Search by name, email or phone"><button class="btn ok" id="wgo">Search</button><button class="btn" id="wdl">Download</button></div><div id="wl"></div>');
+    var ws = [];
+    async function lw() {
+      var r = await api('GET', '/admin/finance/wallets?q=' + encodeURIComponent($('wq').value));
+      if (!r._ok) return $('wl').innerHTML = '<p class="bad">' + esc(r._err) + '</p>';
+      ws = r.wallets || [];
+      $('wl').innerHTML = '<div style="overflow-x:auto"><table><tr><th>Name</th><th>Role</th><th>Wallet balance</th><th>Total deposited</th><th>Total withdrawn</th><th></th></tr>' + ws.map(function (u) {
+        return '<tr><td>' + esc(u.full_name) + (u.status !== 'active' ? ' <span class="bad">BANNED</span>' : '') + '<br><span class="mute">' + esc(u.email || u.phone || '') + '</span></td><td>' + esc(u.role) + '</td><td><b>' + naira(u.balance_kobo) + '</b></td><td>' + naira(u.deposited_kobo) + '</td><td>' + naira(u.withdrawn_kobo) + '</td><td><button class="btn" data-tx="' + esc(u.email || u.phone || u.full_name) + '">Transactions</button></td></tr>';
+      }).join('') + '</table></div>';
+    }
+    $('wgo').onclick = lw; $('wq').onkeydown = function (e) { if (e.key === 'Enter') lw(); };
+    $('wdl').onclick = function () { csv('wallets', [['Name', 'Email', 'Phone', 'Role', 'Balance (naira)', 'Deposited (naira)', 'Withdrawn (naira)']].concat(ws.map(function (u) { return [u.full_name, u.email, u.phone, u.role, u.balance_kobo / 100, u.deposited_kobo / 100, u.withdrawn_kobo / 100]; }))); };
+    lw();
+  }
+  $('view').onclick = function (e) {
+    var b = e.target.closest('button[data-sec]'); if (b) return VIEWS.finance(b.dataset.sec);
+    var t = e.target.closest('button[data-tx]'); if (t) { window._txq = t.dataset.tx; VIEWS.finance('tx'); }
+  };
 };
 
 // ---- admin team ------------------------------------------------------------------------------
