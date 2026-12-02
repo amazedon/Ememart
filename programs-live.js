@@ -221,10 +221,43 @@
   var _rotm = window.renderOrderTrackingModal;
   if (typeof _rotm === 'function') window.renderOrderTrackingModal = function (id) { var out = _rotm.apply(this, arguments); try { decorate(id || window._trackingOrderId); } catch (e) {} return out; };
 
+  // ---- ID verification status comes from the server (so a rejection and its reason show up) ----
+  async function syncKyc() {
+    if (!me()) return;
+    var r = await api('GET', '/verification');
+    if (!r.success || !r.requests) return;
+    var idReqs = r.requests.filter(function (x) { return x.kind !== 'cac'; }), bizReqs = r.requests.filter(function (x) { return x.kind === 'cac'; });
+    var latest = idReqs[0], lbl = E('kyc-status-label'), btn = E('kyc-btn'), st = 'unverified';
+    // business (gold tick) status
+    var bl = bizReqs[0], bLbl = E('kyc-biz-label'), bBtn = E('kyc-biz-btn');
+    if (bLbl && bBtn) {
+      var bs = bl ? bl.status : 'none', isBiz = false; try { isBiz = !!state.session.businessVerified; } catch (e) {}
+      if (isBiz || bs === 'approved') { bLbl.textContent = '\u2705 Verified business (gold tick)'; bLbl.className = 'text-[10px] text-amber-400 font-bold'; bBtn.textContent = '\u2705 Verified'; bBtn.disabled = true; }
+      else if (bs === 'pending') { bLbl.textContent = '\u23F3 Business under review. 24-48hrs'; bLbl.className = 'text-[10px] text-sky-400 font-bold'; bBtn.textContent = 'Pending'; bBtn.disabled = true; }
+      else if (bs === 'rejected') { bLbl.textContent = '\u274C Business not accepted: ' + (bl.reject_reason || 'please submit clearer documents') + '. Tap to try again.'; bLbl.className = 'text-[10px] text-red-400 font-bold'; bBtn.textContent = 'Try again'; bBtn.disabled = false; }
+      else { bLbl.textContent = 'Registered with CAC? Get the gold Verified business tick.'; bLbl.className = 'text-[10px] text-gray-400 font-bold'; bBtn.textContent = 'Verify business'; bBtn.disabled = false; }
+    }
+    if (latest) st = latest.status === 'approved' ? 'verified' : latest.status === 'pending' ? 'pending' : latest.status === 'rejected' ? 'rejected' : 'unverified';
+    try { localStorage.setItem('ememart_kyc_status', st); } catch (e) {}
+    try { state.session.kycStatus = st; if (st === 'verified') state.session.verified = true; if (bizReqs[0] && bizReqs[0].status === 'approved') state.session.businessVerified = true; } catch (e) {}
+    if (!lbl || !btn) return;
+    if (st === 'rejected') {
+      lbl.textContent = '\u274C ID not accepted: ' + (latest.reject_reason || 'please submit a clearer ID') + '. Tap to submit again.';
+      lbl.className = 'text-[10px] text-red-400 font-bold'; btn.textContent = 'Try again'; btn.disabled = false;
+    } else if (st === 'pending') {
+      lbl.textContent = '\u23F3 ID under review. 24-48hrs'; lbl.className = 'text-[10px] text-sky-400 font-bold'; btn.textContent = 'Pending'; btn.disabled = true;
+    } else if (st === 'verified') {
+      lbl.textContent = '\u2705 Verified user (blue tick)'; lbl.className = 'text-[10px] text-emerald-400 font-bold'; btn.textContent = '\u2705 Verified'; btn.disabled = true;
+    }
+  }
+  window.syncKyc = syncKyc;
+  var _okm = window.openKYCModal;
+  if (typeof _okm === 'function') window.openKYCModal = function () { syncKyc(); return _okm.apply(this, arguments); };
+
   // ---- start ---------------------------------------------------------------------------------
-  function start() { loadSettings(); loadQuality(); if (me()) { claimRef(); loadLoyalty(); } }
+  function start() { loadSettings(); loadQuality(); if (me()) { claimRef(); loadLoyalty(); syncKyc(); } }
   window.addEventListener('load', function () { setTimeout(start, 1300); });
-  setInterval(function () { if (!document.hidden && me()) loadLoyalty(); }, 60000);
+  setInterval(function () { if (!document.hidden && me()) { loadLoyalty(); syncKyc(); } }, 60000);
   setInterval(claimRef, 10000);
   setInterval(function () { if (!document.hidden) { loadSettings(); loadQuality(); } }, 300000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && me()) loadLoyalty(); });
