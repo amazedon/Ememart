@@ -301,6 +301,8 @@ async function reconcileWithdrawals() {
         await queueEmail(w.user_id, "withdrawal", { amount: money(Number(w.amount_kobo)), bank: `Bank ******${String(w.account_number).slice(-4)}` });
       } else if (code === 412 || (code === 404 && ageMin > 30)) {   // reversed / never reached the bank
         await admin.rpc("ledger_post", { p_user: w.user_id, p_amount: Number(w.amount_kobo), p_kind: "withdrawal_reversal", p_ref: w.id, p_idem: `wdrev:${w.id}` });
+        if (Number(w.squad_fee_kobo) + Number(w.platform_fee_kobo) > 0) await admin.rpc("ledger_post", { p_user: w.user_id, p_amount: Number(w.squad_fee_kobo) + Number(w.platform_fee_kobo), p_kind: "adjustment", p_ref: w.id, p_idem: `wdchgback:${w.id}`, p_meta: { reason: "withdrawal_charges_returned" } });
+        if (Number(w.platform_fee_kobo) > 0) await admin.rpc("ledger_post", { p_user: "00000000-0000-0000-0000-000000000001", p_amount: -Number(w.platform_fee_kobo), p_kind: "adjustment", p_ref: w.id, p_idem: `wdfeerev:${w.id}`, p_meta: { reason: "withdrawal_fee_returned" } });
         await admin.from("withdrawals").update({ status: "failed" }).eq("id", w.id);
         await audit(null, "withdrawal.auto_reversed", w.id, { code }); done++;
         await queueEmail(w.user_id, "withdrawal_failed", { amount: money(Number(w.amount_kobo)), bank: `Bank ******${String(w.account_number).slice(-4)}` });
@@ -377,6 +379,7 @@ Deno.serve(async (req) => {
       return { still_waiting: count ?? 0 };
     })(),
     pushes_sent: await pushPending(),
+    rate_rows_cleaned: await (async () => { await admin.from("rate_limits").delete().lt("window_start", new Date(Date.now() - 86400_000).toISOString()); return true; })(),
   };
   return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
 });
