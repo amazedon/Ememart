@@ -469,10 +469,11 @@ document.addEventListener('click', function askOnce(){
   body:not(.light) #home-sticky #search-filters-panel,body:not(.light) #home-sticky #food-cat-panel{background:rgba(17,24,39,.94)}
   /* the All / Food / Riders / Artisans / Follows / Nearby tabs float too, just under the search area */
   #community-section{overflow:visible !important;background:transparent !important;border-color:transparent !important}
-  #community-section .feed-tabs-fit{position:sticky;top:calc(var(--hdr-h,64px) + var(--sticky-h,0px));z-index:44;margin:6px 0 4px;padding:3px;gap:2px;border:1px solid rgba(255,255,255,.22) !important;border-radius:999px;background:rgba(15,23,42,.38) !important;box-shadow:0 4px 14px rgba(0,0,0,.18)}
-  /* a light glass pill: pictures still show through, white text is readable on any page or photo */
-  body #community-section .feed-tabs-fit .feed-tab-btn{background:transparent !important;border:0 !important;border-radius:999px;padding:9px 1px;color:#fff !important;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.6);transition:background .18s,color .18s}
-  body #community-section .feed-tabs-fit .feed-tab-btn.active{background:#10b981 !important;color:#fff !important;text-shadow:none;box-shadow:0 2px 8px rgba(16,185,129,.45)}
+  #community-section .feed-tabs-fit{position:sticky;top:calc(var(--hdr-h,64px) + var(--sticky-h,0px));z-index:44;margin:4px 0 2px;padding:0;gap:0;border:0 !important;border-radius:0;background:transparent !important;box-shadow:none}
+  /* fully transparent: text only, with a soft halo (same as the logo) so it reads on any page or photo; the current tab is bold with an underline */
+  body #community-section .feed-tabs-fit .feed-tab-btn{background:transparent !important;border:0 !important;border-radius:0;padding:10px 1px;color:#0f172a !important;font-weight:800;text-shadow:0 0 3px rgba(255,255,255,.95),0 0 8px rgba(255,255,255,.9),0 0 14px rgba(255,255,255,.7);box-shadow:none}
+  body:not(.light) #community-section .feed-tabs-fit .feed-tab-btn{color:#fff !important;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 10px rgba(0,0,0,.8)}
+  body #community-section .feed-tabs-fit .feed-tab-btn.active{background:transparent !important;font-weight:900;box-shadow:none;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
 
   .search-bar input{background:#111827;border:1.5px solid #1f2937;border-radius:14px;padding:10px 14px 10px 38px;font-size:13px;color:#f9fafb;width:100%;outline:none;transition:border-color .15s;}
   .search-bar input:focus{border-color:#10b981;}
