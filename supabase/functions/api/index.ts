@@ -329,6 +329,7 @@ export type Profile = {
   id: string; full_name: string; email: string | null; phone: string | null; role: string;
   verified: boolean; business_verified?: boolean; status: string; pin_hash: string | null; pin_failed: number;
   pin_locked_until: string | null; pin_changed_at?: string | null; tier: string; country: string;
+  limit_overrides?: Record<string, number> | null; suspended_reason?: string | null; banned?: boolean;
 };
 export type AppEnv = { Variables: { uid: string; email: string | null; profile: Profile; adminRole: string } };
 export const newRouter = () => new Hono<AppEnv>();
@@ -488,8 +489,8 @@ export async function last24hSum(uid: string, kinds: string[]): Promise<number> 
 }
 
 // Money a person spent today (orders, bookings, boosts, plans, VTU, transfers and tips), less refunds. Limit is set in the admin dashboard.
-export async function assertDailySpend(p: { id: string; verified: boolean }, amountKobo: number) {
-  const lim = (await getSetting("wallet_limits"))[p.verified ? "verified" : "unverified"];
+export async function assertDailySpend(p: { id: string; verified: boolean; limit_overrides?: Record<string, number> | null }, amountKobo: number) {
+  const lim = await limitsFor(p);
   const cap = Number(lim?.daily_spend ?? 1_000_000);
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { data } = await admin.from("ledger_entries").select("amount_kobo, kind, meta")
@@ -1263,6 +1264,14 @@ export const BANKS: { code: string; name: string }[] = [
 export const wallet = newRouter();
 
 const tierOf = (verified: boolean) => (verified ? "verified" : "unverified");
+/** The limits that apply to one person: the tier limits from settings, with anything the admin set on their account taking priority. */
+export async function limitsFor(p: { verified: boolean; limit_overrides?: Record<string, number> | null }) {
+  const base = (await getSetting("wallet_limits"))[tierOf(p.verified)] ?? {};
+  const o = p.limit_overrides ?? {};
+  const out: Record<string, number> = { ...base };
+  for (const k of ["max_balance", "daily_funding", "daily_withdrawal", "daily_spend"]) if (o[k] != null && Number.isFinite(Number(o[k]))) out[k] = Number(o[k]);
+  return out;
+}
 
 wallet.get("/wallet", async (c) => {
   const p = c.get("profile");
@@ -1270,9 +1279,9 @@ wallet.get("/wallet", async (c) => {
     admin.from("wallets").select("balance_kobo").eq("user_id", p.id).single(),
     admin.from("ledger_entries").select("id, amount_kobo, balance_after, kind, ref, created_at, meta")
       .eq("user_id", p.id).order("id", { ascending: false }).limit(50),
-    getSetting("wallet_limits"),
+    limitsFor(p),
   ]);
-  return c.json({ balance_kobo: w?.balance_kobo ?? 0, limits: limits[tierOf(p.verified)], entries: entries ?? [] });
+  return c.json({ balance_kobo: w?.balance_kobo ?? 0, limits, entries: entries ?? [] });
 });
 
 // ----- bank transfer funding: each customer gets their own account number -----
@@ -1366,7 +1375,7 @@ wallet.post("/wallet/fund", async (c) => {
   const { amount_kobo } = await parseBody(c, z.object({ amount_kobo: z.number().int().min(1).max(100_000_000) }));
   const rules = await getRules();
   if (amount_kobo < rules.min_fund_kobo) throw new HttpError(400, `The smallest amount you can add is ${money(rules.min_fund_kobo)}`);
-  const lim = (await getSetting("wallet_limits"))[tierOf(p.verified)];
+  const lim = await limitsFor(p);
   const { data: w } = await admin.from("wallets").select("balance_kobo").eq("user_id", p.id).single();
   if (Number(w?.balance_kobo ?? 0) + amount_kobo > lim.max_balance) throw new HttpError(400, "This would exceed your maximum wallet balance. Verify your account to raise it.");
   if ((await last24hSum(p.id, ["funding"])) + amount_kobo > lim.daily_funding) throw new HttpError(400, "Daily funding limit reached");
@@ -1448,7 +1457,7 @@ wallet.post("/wallet/withdraw", async (c) => {
   if (b.amount_kobo < rules.min_withdraw_kobo) throw new HttpError(400, `The smallest withdrawal is ${money(rules.min_withdraw_kobo)}`);
   const fees = withdrawFees(b.amount_kobo, rules);
   await confirmWithPinOrBio(p, b);
-  const lim = (await getSetting("wallet_limits"))[tierOf(p.verified)];
+  const lim = await limitsFor(p);
   const netOut = -(await last24hSum(p.id, ["withdrawal", "withdrawal_reversal"]));
   if (netOut + b.amount_kobo > lim.daily_withdrawal) throw new HttpError(400, "Daily withdrawal limit reached");
 
@@ -1570,21 +1579,35 @@ async function visiblePost(id: string) {
   return data;
 }
 
+// Price one unit costs: the flash price counts only if the seller typed one and it is really lower. Nothing is ever discounted automatically.
+function unitPriceKobo(post: any): number {
+  const normal = Number(post.price_kobo);
+  const fp = Math.round(Number(post.extra?.flashPrice) * 100);
+  return post.extra?.flashSale && fp > 0 && fp < normal ? fp : normal;
+}
+// Delivery fee: exactly what the seller typed on the post (naira). No fee typed, or pickup only = no fee. No default amount.
+function postDeliveryKobo(post: any): number {
+  if (/pickup only|i come to you/i.test(String(post.extra?.deliveryMethod ?? ""))) return 0;
+  const f = Number(post.extra?.deliveryFee);
+  return Number.isFinite(f) && f > 0 ? Math.min(Math.round(f * 100), 2_000_000) : 0;
+}
+
 orders.post("/orders", async (c) => {
   const p = c.get("profile");
   const b = await parseBody(c, z.object({
     post_id: z.string().uuid(), quantity: z.number().int().min(1).max(100).default(1), pin: pinSchema.optional(), bio: bioSchema.optional(),
-    delivery_fee_kobo: z.number().int().min(0).max(200_000).default(0),
+    delivery_fee_kobo: z.number().int().min(0).max(2_000_000).optional(),   // ignored: the fee comes from the seller's post, never from the phone
     address: z.string().min(3).max(300), note: z.string().max(500).optional(),
   }));
   await confirmWithPinOrBio(p, b);
   const post = await visiblePost(b.post_id);
+  const deliveryKobo = postDeliveryKobo(post);
   if (post.type === "booking") throw new HttpError(400, "Use /bookings for pre-orders");
   if (post.extra && post.extra.qty !== undefined && Number(post.extra.qty) < b.quantity) throw new HttpError(400, "Not enough portions left");
-  const unit = post.extra?.flashSale && post.extra?.flashPrice ? Math.round(Number(post.extra.flashPrice) * 100) : Number(post.price_kobo);
-  await assertDailySpend(p, unit * b.quantity + b.delivery_fee_kobo);
-  const id = await placeFor(p.id, post, b.quantity, unit * b.quantity + b.delivery_fee_kobo, { delivery_fee_kobo: b.delivery_fee_kobo },
-    { delivery_fee_kobo: b.delivery_fee_kobo, address: b.address, note: b.note });
+  const unit = unitPriceKobo(post);
+  await assertDailySpend(p, unit * b.quantity + deliveryKobo);
+  const id = await placeFor(p.id, post, b.quantity, unit * b.quantity + deliveryKobo, { delivery_fee_kobo: deliveryKobo },
+    { delivery_fee_kobo: deliveryKobo, address: b.address, note: b.note });
   const { data: bal } = await admin.from("wallets").select("balance_kobo").eq("user_id", p.id).single();
   const accMin = Number((await getSetting("escrow")).accept_minutes ?? 30);
   const heldKobo = await ledgerAbs(id, p.id, "escrow_hold");
@@ -2237,7 +2260,7 @@ adminRoutes.get("/admin/users", async (c) => {
   const role = need(c, "users");
   const q = (c.req.query("q") ?? "").replace(/[%,()]/g, "").trim();
   const st = c.req.query("status");
-  let query = admin.from("profiles").select("id, full_name, phone, email, role, verified, business_verified, status, suspended_reason, tier, created_at").order("created_at", { ascending: false }).limit(100);
+  let query = admin.from("profiles").select("id, full_name, phone, email, role, verified, business_verified, status, banned, suspended_reason, limit_overrides, tier, created_at").order("created_at", { ascending: false }).limit(100);
   if (q) query = query.or(`full_name.ilike.%${q}%,phone.ilike.%${q}%,email.ilike.%${q}%`);
   if (st === "suspended") query = query.eq("status", "suspended");
   const { data } = await query;
@@ -2275,19 +2298,67 @@ adminRoutes.put("/admin/users/:id/email", async (c) => {
 });
 adminRoutes.post("/admin/users/:id/status", async (c) => {
   need(c, "users");
-  const b = await parseBody(c, z.object({ status: z.enum(["active", "suspended"]), reason: z.string().max(500).optional() }));
+  // suspend = the person can still open the app and see the reason, but cannot trade or move money. ban = they cannot sign in at all.
+  const b = await parseBody(c, z.object({ action: z.enum(["suspend", "ban", "restore"]), reason: z.string().max(500).optional() }));
   const target = c.req.param("id");
-  if (b.status === "suspended") {
-    if (target === c.get("uid")) throw new HttpError(400, "You cannot ban yourself");
+  if (b.action !== "restore") {
+    if (target === c.get("uid")) throw new HttpError(400, "You cannot suspend or ban yourself");
     const { data: isAdmin } = await admin.from("admin_users").select("user_id").eq("user_id", target).maybeSingle();
-    if (isAdmin) throw new HttpError(400, "Remove their admin role first, then ban them");
-    if (!b.reason?.trim()) throw new HttpError(400, "Write the reason for the ban. The user will see it.");
+    if (isAdmin) throw new HttpError(400, "Remove their admin role first");
+    if (!b.reason?.trim()) throw new HttpError(400, "Write the reason. The user will see it.");
   }
-  await admin.from("profiles").update({ status: b.status, suspended_reason: b.status === "suspended" ? b.reason ?? null : null }).eq("id", target);
-  await admin.auth.admin.updateUserById(target, { ban_duration: b.status === "suspended" ? "876000h" : "none" }).catch(() => {});
-  await notify(target, "account_status", b.status === "suspended" ? "Account banned" : "Account restored", b.status === "suspended" ? `Reason: ${b.reason}` : "You can use Ememart again.", {});
-  await audit(c.get("uid"), `user.${b.status}`, c.req.param("id"), { reason: b.reason });
+  const bad = b.action !== "restore";
+  await admin.from("profiles").update({ status: bad ? "suspended" : "active", banned: b.action === "ban", suspended_reason: bad ? b.reason ?? null : null }).eq("id", target);
+  await admin.auth.admin.updateUserById(target, { ban_duration: b.action === "ban" ? "876000h" : "none" }).catch(() => {});
+  await notify(target, "account_status", b.action === "ban" ? "Account banned" : b.action === "suspend" ? "Account suspended" : "Account restored",
+    bad ? `Reason: ${b.reason}` : "You can use Ememart again.", {});
+  await audit(c.get("uid"), `user.${b.action}`, target, { reason: b.reason });
   return c.json({ ok: true });
+});
+
+// give a blue (identity) or gold (business) tick directly, without waiting for the person to send documents
+adminRoutes.post("/admin/users/:id/verify", async (c) => {
+  need(c, "verification");
+  const b = await parseBody(c, z.object({ track: z.enum(["identity", "business"]), reason: z.string().trim().min(3).max(300) }));
+  const id = c.req.param("id");
+  const { data: t } = await admin.from("profiles").select("id, verified, business_verified").eq("id", id).maybeSingle();
+  if (!t) throw new HttpError(404, "User not found");
+  const now = new Date().toISOString();
+  if (b.track === "business") {
+    if (!t.verified) throw new HttpError(400, "Give them the blue Verified user tick first. A business needs a verified identity.");
+    await admin.from("profiles").update({ business_verified: true, business_verified_at: now }).eq("id", id);
+  } else {
+    await admin.from("profiles").update({ verified: true, verified_kind: "admin", verified_at: now }).eq("id", id);
+  }
+  await notify(id, "verified", b.track === "business" ? "Your business is verified" : "You are verified",
+    b.track === "business" ? "Your gold Verified business tick is now live." : "Your blue Verified user tick is now live and your limits are higher.", {});
+  await audit(c.get("uid"), b.track === "business" ? "verification.admin_granted_business" : "verification.admin_granted_identity", id, { reason: b.reason });
+  return c.json({ ok: true });
+});
+
+// per-account limits. Anything left empty follows the normal limits for that person's tier.
+adminRoutes.get("/admin/users/:id/limits", async (c) => {
+  need(c, "finance");
+  const { data: p } = await admin.from("profiles").select("id, full_name, verified, limit_overrides").eq("id", c.req.param("id")).maybeSingle();
+  if (!p) throw new HttpError(404, "User not found");
+  const base = (await getSetting("wallet_limits"))[tierOf(p.verified)] ?? {};
+  return c.json({ name: p.full_name, tier: tierOf(p.verified), defaults: base, overrides: p.limit_overrides ?? {}, effective: await limitsFor(p) });
+});
+adminRoutes.put("/admin/users/:id/limits", async (c) => {
+  need(c, "finance");
+  const kobo = z.number().int().min(0).max(100_000_000_000).nullable().optional();
+  const b = await parseBody(c, z.object({ max_balance: kobo, daily_funding: kobo, daily_withdrawal: kobo, daily_spend: kobo, reason: z.string().trim().min(3).max(300) }));
+  const id = c.req.param("id");
+  const { data: p } = await admin.from("profiles").select("limit_overrides").eq("id", id).maybeSingle();
+  if (!p) throw new HttpError(404, "User not found");
+  const next: Record<string, number> = { ...(p.limit_overrides ?? {}) };
+  for (const k of ["max_balance", "daily_funding", "daily_withdrawal", "daily_spend"] as const) {
+    if (b[k] === null) delete next[k]; else if (b[k] !== undefined) next[k] = b[k] as number;
+  }
+  const { error } = await admin.from("profiles").update({ limit_overrides: Object.keys(next).length ? next : null }).eq("id", id);
+  if (error) throw new HttpError(400, error.message);
+  await audit(c.get("uid"), "user.limits_changed", id, { before: p.limit_overrides, after: next, reason: b.reason });
+  return c.json({ ok: true, overrides: next });
 });
 
 // ----- finance -----
@@ -2978,7 +3049,10 @@ app.use("*", async (c, next) => {
   if (error || !data.user) throw new HttpError(401, "Session expired. Sign in again.");
   const { data: profile } = await admin.from("profiles").select("*").eq("id", data.user.id).single();
   if (!profile) throw new HttpError(403, "Profile missing");
-  if ((profile as Profile).status !== "active") throw new HttpError(403, "Account suspended");
+  if ((profile as Profile).status !== "active") {
+    const pr = profile as Profile;
+    throw new HttpError(403, `Your account is ${pr.banned ? "banned" : "suspended"}${pr.suspended_reason ? ": " + pr.suspended_reason : ""}. Contact support if you think this is a mistake.`);
+  }
   c.set("uid", data.user.id);
   c.set("email", data.user.email ?? null);
   c.set("profile", profile as Profile);
