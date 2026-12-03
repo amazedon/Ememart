@@ -32,6 +32,12 @@
   a { color:var(--ok); }
   #login { max-width:360px; margin:12vh auto; }
   .hidden { display:none !important; }
+  /* sections that open and close when you tap their heading */
+  .cz-h { cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .cz-h::after { content:'\25BE'; color:var(--mute, #8aa); font-size:14px; flex:none; }
+  .cz-h.closed::after { content:'\25B8'; }
+  .cz-body.closed { display:none; }
+  h4.cz-h { padding:8px 0; border-top:1px solid var(--line); }
 </style>
 </head>
 <body>
@@ -90,7 +96,7 @@ var SUPABASE_URL = 'https://jjiiuwhybqagorygfarh.supabase.co';
 var SUPABASE_ANON_KEY = 'sb_publishable_V87YLH0V1lQ_45ZHR_XiRw_zbi1bVLc';
 // -----------------------------------------------------------------------------------------------
 var API = SUPABASE_URL + '/functions/v1/api';
-var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'ememart-admin-auth' } });
 var ROLE = null;
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -155,6 +161,48 @@ $('l-btn').onclick = async function () {
   boot();
 };
 $('out').onclick = async function () { await sb.auth.signOut(); location.reload(); };
+
+// ---- collapsible sections ----------------------------------------------------------------------
+// Every card that starts with a heading opens and closes when you tap the heading. On the Settings page they start closed,
+// so the page is a short list you open one part at a time. Long cards are split further at their sub-headings.
+(function () {
+  function toggler(head, body, startOpen) {
+    head.classList.add('cz-h'); head.setAttribute('role', 'button'); head.setAttribute('tabindex', '0');
+    function set(open) { head.classList.toggle('closed', !open); body.classList.toggle('closed', !open); head.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    head.onclick = function () { set(body.classList.contains('closed')); };
+    head.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); head.onclick(); } };
+    set(startOpen);
+  }
+  function collapsify() {
+    var root = document.getElementById('view'); if (!root) return;
+    var inSettings = !!root.querySelector('#st-save');
+    Array.prototype.forEach.call(root.querySelectorAll('.card'), function (card) {
+      if (card.dataset.cz) return;
+      var h = card.firstElementChild;
+      if (!h || h.tagName !== 'H3' || h.classList.contains('grow') || card.children.length < 2) return;
+      card.dataset.cz = '1';
+      var body = document.createElement('div'); body.className = 'cz-body';
+      Array.prototype.slice.call(card.children, 1).forEach(function (k) { body.appendChild(k); });
+      card.appendChild(body);
+      var h4s = Array.prototype.filter.call(body.children, function (e) { return e.tagName === 'H4'; });
+      if (h4s.length >= 2) h4s.forEach(function (h4) {
+        var gb = document.createElement('div'); gb.className = 'cz-body';
+        var n = h4.nextElementSibling; var group = [];
+        while (n && n.tagName !== 'H4') { group.push(n); n = n.nextElementSibling; }
+        h4.parentNode.insertBefore(gb, h4.nextSibling);
+        group.forEach(function (g) { gb.appendChild(g); });
+        toggler(h4, gb, !inSettings);
+      });
+      toggler(h, body, !inSettings);
+    });
+  }
+  var pending = false;
+  new MutationObserver(function () {
+    if (pending) return; pending = true;
+    requestAnimationFrame(function () { pending = false; try { collapsify(); } catch (e) {} });
+  }).observe(document.getElementById('view'), { childList: true, subtree: true });
+  window.collapsify = collapsify;
+})();
 
 // ---- tabs (only what this admin role may use) ------------------------------------------------
 var TABS = [
@@ -277,17 +325,21 @@ VIEWS.disputes = async function () {
 
 // ---- users -----------------------------------------------------------------------------------
 VIEWS.users = function () {
-  view('<div class="row"><input id="uq" class="grow" placeholder="Search name, phone or email"><select id="ust"><option value="">All</option><option value="suspended">Banned only</option></select><button class="btn ok" id="ugo">Search</button></div><div id="ul"></div>');
+  view('<div class="row"><input id="uq" class="grow" placeholder="Search name, phone or email"><select id="ust"><option value="">All</option><option value="suspended">Suspended or banned only</option></select><button class="btn ok" id="ugo">Search</button></div><div id="ul"></div>');
   async function go() {
     var r = await api('GET', '/admin/users?q=' + encodeURIComponent($('uq').value) + '&status=' + $('ust').value);
     if (!r._ok) return $('ul').innerHTML = '<p class="bad">' + esc(r._err) + '</p>';
     var money = r.can_see_money;
     $('ul').innerHTML = '<div class="mute">' + (r.users || []).length + ' shown (newest first, up to 100)</div><div style="overflow-x:auto"><table><tr><th>Name</th><th>Contact</th><th>Role</th>' + (money ? '<th>Wallet</th><th>Deposited</th>' : '') + '<th>Status</th><th></th></tr>' + (r.users || []).map(function (u) {
-      var banned = u.status !== 'active';
+      var banned = u.status !== 'active', hardBan = !!u.banned;
       return '<tr><td>' + esc(u.full_name) + (u.verified ? ' <span class="ok">✔ verified user</span>' : '') + (u.business_verified ? ' <span style="color:#e0a800;font-weight:700">✔ verified business</span>' : '') + '<br><span class="mute">Joined ' + esc(when(u.created_at)) + '</span></td><td class="mute">' + esc(u.email) + '<br>' + esc(u.phone) + '</td><td>' + esc(u.role) + '<br><span class="mute">' + esc(u.tier) + '</span></td>' +
         (money ? '<td><b>' + naira(u.balance_kobo) + '</b></td><td>' + naira(u.deposited_kobo) + '<br><span class="mute">' + esc(u.deposit_count || 0) + ' deposits</span></td>' : '') +
-        '<td class="' + (banned ? 'bad' : 'ok') + '">' + (banned ? 'BANNED' : 'active') + (banned && u.suspended_reason ? '<br><span class="mute">' + esc(u.suspended_reason) + '</span>' : '') + '</td><td><div class="row">' +
-        (banned ? '<button class="btn ok" data-s="active" data-id="' + esc(u.id) + '">Unban</button>' : '<button class="btn bad" data-s="suspended" data-id="' + esc(u.id) + '">Ban</button>') +
+        '<td class="' + (banned ? 'bad' : 'ok') + '">' + (banned ? (hardBan ? 'BANNED' : 'SUSPENDED') : 'active') + (banned && u.suspended_reason ? '<br><span class="mute">' + esc(u.suspended_reason) + '</span>' : '') + '</td><td><div class="row">' +
+        (banned ? '<button class="btn ok" data-s="restore" data-id="' + esc(u.id) + '">' + (hardBan ? 'Unban' : 'Unsuspend') + '</button>'
+                : '<button class="btn bad" data-s="suspend" data-id="' + esc(u.id) + '">Suspend</button><button class="btn bad" data-s="ban" data-id="' + esc(u.id) + '">Ban</button>') +
+        (!u.verified ? '<button class="btn" data-vf="identity" data-id="' + esc(u.id) + '">Verify user</button>' : '') +
+        (u.verified && !u.business_verified ? '<button class="btn" data-vf="business" data-id="' + esc(u.id) + '">Verify business</button>' : '') +
+        (money ? '<button class="btn" data-lim="1" data-id="' + esc(u.id) + '">Limits</button>' : '') +
         (money ? '<button class="btn" data-tx="1" data-id="' + esc(u.email || u.phone || u.full_name) + '">Transactions</button>' : '') +
         (u.verified ? '<button class="btn" data-rv="1" data-id="' + esc(u.id) + '">Remove blue tick</button>' : '') + (u.business_verified ? '<button class="btn" data-rv="2" data-id="' + esc(u.id) + '">Remove gold tick</button>' : '') + '<button class="btn" data-em="1" data-cur="' + esc(u.email) + '" data-id="' + esc(u.id) + '">Change email</button></div></td></tr>';
     }).join('') + '</table></div>';
@@ -308,13 +360,45 @@ VIEWS.users = function () {
       var y = await api('POST', '/admin/users/' + b.dataset.id + '/revoke-verification', { reason: why, track: biz ? 'business' : 'identity' });
       if (!y._ok) return say(y._err); return go();
     }
-    var reason = b.dataset.s === 'suspended' ? await ask('Reason for banning (the user will see this):') : '';
-    if (b.dataset.s === 'suspended' && !reason) return;
-    var x = await api('POST', '/admin/users/' + b.dataset.id + '/status', { status: b.dataset.s, reason: reason || undefined });
+    if (b.dataset.vf) {
+      var vbiz = b.dataset.vf === 'business';
+      var vwhy = await ask('Reason for giving the ' + (vbiz ? 'gold Verified business' : 'blue Verified user') + ' tick directly (kept in the audit log):'); if (!vwhy) return;
+      var vx = await api('POST', '/admin/users/' + b.dataset.id + '/verify', { track: b.dataset.vf, reason: vwhy });
+      if (!vx._ok) return say(vx._err); say('Done. The person has been notified.'); return go();
+    }
+    if (b.dataset.lim) return limitsPanel(b.dataset.id);
+    var act = b.dataset.s;
+    var reason = act === 'restore' ? '' : await ask('Reason for the ' + act + ' (the user will see this):');
+    if (act !== 'restore' && !reason) return;
+    var x = await api('POST', '/admin/users/' + b.dataset.id + '/status', { action: act, reason: reason || undefined });
     if (!x._ok) return say(x._err); go();
   };
   go();
 };
+
+// Limits for one account. Empty = follow the normal limits for that person's tier.
+async function limitsPanel(id) {
+  var r = await api('GET', '/admin/users/' + id + '/limits');
+  if (!r._ok) return say(r._err);
+  var F = [['max_balance', 'Highest wallet balance (naira)'], ['daily_funding', 'Most they can add per day (naira)'], ['daily_withdrawal', 'Most they can withdraw per day (naira)'], ['daily_spend', 'Most they can spend per day (naira)']];
+  var o = document.createElement('div');
+  o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;z-index:99998;overflow:auto';
+  o.innerHTML = '<div class="card" style="max-width:460px;width:100%"><h3 style="margin-top:0">Limits for ' + esc(r.name) + '</h3>' +
+    '<p class="mute">Normal limits for this person (' + esc(r.tier) + ' tier) are shown as hints. Fill a box to set a limit for this account only. Leave it empty to follow the normal limit.</p>' +
+    F.map(function (f) { var ov = r.overrides[f[0]]; return '<label style="display:block;margin-bottom:10px">' + f[1] + '<br><input data-k="' + f[0] + '" type="number" min="0" step="1" style="width:100%" placeholder="Normal: ' + esc(Math.round(Number(r.defaults[f[0]] || 0) / 100)) + '" value="' + (ov != null ? Math.round(Number(ov) / 100) : '') + '"></label>'; }).join('') +
+    '<label style="display:block;margin-bottom:10px">Reason (kept in the audit log)<br><input id="lim-why" style="width:100%"></label>' +
+    '<div class="row"><button class="btn ok" id="lim-save">Save</button><button class="btn" id="lim-cancel">Cancel</button></div></div>';
+  document.body.appendChild(o);
+  o.querySelector('#lim-cancel').onclick = function () { o.remove(); };
+  o.querySelector('#lim-save').onclick = async function () {
+    var body = { reason: o.querySelector('#lim-why').value.trim() };
+    if (body.reason.length < 3) return say('Write the reason.');
+    o.querySelectorAll('input[data-k]').forEach(function (i) { body[i.dataset.k] = i.value.trim() === '' ? null : Math.round(Number(i.value) * 100); });
+    var x = await api('PUT', '/admin/users/' + id + '/limits', body);
+    if (!x._ok) return say(x._err);
+    o.remove(); say('Limits saved.');
+  };
+}
 
 // ---- overview --------------------------------------------------------------------------------
 VIEWS.overview = async function () {
