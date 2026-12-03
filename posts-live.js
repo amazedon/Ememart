@@ -79,6 +79,8 @@
     p.comments = (comments || []).map(function (c) {
       return { author: esc(names[c.user_id] || 'User'), text: esc(c.body), ts: new Date(c.created_at).getTime() };
     });
+    // a flash sale counts only when the seller typed a flash price that is really lower: nothing is discounted automatically
+    if (p.flashSale && !(Number(p.flashPrice) > 0 && Number(p.flashPrice) < Number(p.price))) { p.flashSale = false; p.flashPrice = 0; }
     p.reactions = p.reactions || {};
     p.retention = row.retention === 'open' ? 'open' : (row.type === 'booking' ? 'booking' : 'delete_24h');
     p.expiresAt = row.closes_at ? new Date(row.closes_at).getTime() : (row.expires_at ? new Date(row.expires_at).getTime() : null);   // closes to orders
@@ -116,6 +118,17 @@
           (cp.data || []).forEach(function (p) { names[p.id] = p.full_name; });
         }
       }
+      // remember each seller's public details (joined date, business name...) so their profile page can show them
+      try {
+        state.users = state.users || [];
+        Object.keys(profs).forEach(function (id) {
+          var p = profs[id], u = state.users.find(function (x) { return x.id === id; });
+          if (!u) { u = { id: id }; state.users.push(u); }
+          u.full_name = p.full_name; u.name = p.full_name; u.role = p.role === 'user' ? 'buyer' : p.role;
+          u.joinedTs = p.created_at ? new Date(p.created_at).getTime() : 0;
+          u.verified = !!p.verified; u.businessName = p.business || u.businessName || '';
+        });
+      } catch (e) {}
       state.posts = rows.map(function (row) { return toPost(row, profs[row.author_id], likes[row.id], cmts[row.id], names); });
       try { localStorage.removeItem('ememart_posts'); } catch (e) {}
       renderFeed();
@@ -239,6 +252,36 @@
     try { openCommentsModal(id); } catch (e) {}
     renderFeed();
   };
+
+  // ---- follows: saved on the server, so they stay on every phone you sign in on ----------------
+  function followIds() { try { return JSON.parse(localStorage.getItem('ememart_following') || '[]'); } catch (e) { return []; } }
+  async function loadFollows() {
+    var u = me(); if (!u) return;
+    var r = await sb.from('follows').select('followed_id').eq('follower_id', u.id);
+    if (r.error) return;
+    var ids = (r.data || []).map(function (x) { return x.followed_id; });
+    try { localStorage.setItem('ememart_following', JSON.stringify(ids)); } catch (e) {}
+    u.following = ids;
+    try { renderFeed(); } catch (e) {}
+  }
+  window.toggleFollowUser = async function (userId) {
+    var u = me(); if (!u || !isUuid(userId) || userId === u.id) return;
+    var cur = followIds(), on = cur.indexOf(userId) >= 0;
+    var next = on ? cur.filter(function (x) { return x !== userId; }) : cur.concat(userId);
+    try { localStorage.setItem('ememart_following', JSON.stringify(next)); } catch (e) {}
+    u.following = next;
+    var r = on ? await sb.from('follows').delete().eq('follower_id', u.id).eq('followed_id', userId)
+               : await sb.from('follows').insert({ follower_id: u.id, followed_id: userId });
+    if (r.error) {   // the server said no: put it back
+      try { localStorage.setItem('ememart_following', JSON.stringify(cur)); } catch (e) {}
+      u.following = cur;
+      try { emRepaintFollow(userId); } catch (e) {}
+      toast('❌', 'Not saved', 'Could not update your follows. Please try again.');
+    }
+  };
+  setInterval(function () { if (!document.hidden && me()) loadFollows(); }, 120000);
+  window.addEventListener('load', function () { setTimeout(loadFollows, 1500); });
+  var _ft = setInterval(function () { if (me()) { clearInterval(_ft); loadFollows(); } }, 1500);   // as soon as someone is signed in
 
   // ---- first load + refresh every 60 seconds and when the tab is opened again --------------
   window.addEventListener('load', function () { setTimeout(loadPosts, 400); });
