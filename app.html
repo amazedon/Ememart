@@ -4442,6 +4442,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         </div>
         <div id="vp-location" class="text-[11px] text-emerald-400 flex items-center gap-1 mt-0.5"><svg width="14" height="16" viewBox="0 0 44 52" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;flex-shrink:0"><ellipse cx="22" cy="48" rx="12" ry="4" fill="#4A90D9" opacity="0.7"/><path d="M22 2C13.163 2 6 9.163 6 18c0 11.25 16 32 16 32S38 29.25 38 18C38 9.163 30.837 2 22 2z" fill="#E8534A"/><circle cx="22" cy="18" r="7" fill="white"/></svg> <span>—</span></div>
         <div id="vp-phone" class="text-[11px] text-gray-400 flex items-center gap-1 mt-0.5">📞 —</div>
+        <div id="vp-joined" class="text-[10px] text-gray-500 mt-0.5"></div>
       </div>
     </div>
 
@@ -5046,6 +5047,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         <div class="flex flex-col gap-0.5"><span class="text-gray-500 mono text-[10px] uppercase">Town</span><span id="acc-town" class="text-emerald-400 font-bold">—</span></div>
         <div class="flex flex-col gap-0.5"><span class="text-gray-500 mono text-[10px] uppercase">LGA</span><span id="acc-lga" class="text-emerald-400 font-bold">—</span></div>
         <div class="flex flex-col gap-0.5"><span class="text-gray-500 mono text-[10px] uppercase">State</span><span id="acc-state" class="text-white font-bold">—</span></div>
+        <div class="flex flex-col gap-0.5"><span class="text-gray-500 mono text-[10px] uppercase">Joined</span><span id="acc-joined" class="text-white font-bold">—</span></div>
         <div class="flex flex-col gap-0.5"><span class="text-gray-500 mono text-[10px] uppercase">Account ID</span><span id="acc-num" class="text-white font-bold mono">—</span></div>
       </div>
       
@@ -5865,7 +5867,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       </div>
       <div class="bg-gray-900 border border-gray-800 rounded-xl p-3 flex gap-3 items-start">
         <span class="text-xl flex-shrink-0">🔄</span>
-        <div><div class="text-xs font-black text-white">Buyer Changed Mind</div><div class="text-[10px] text-red-400 font-black mt-0.5">No Refund</div><div class="text-[10px] text-gray-400 mt-0.5">Store may agree to cancel but escrow fees are always forfeited.</div></div>
+        <div><div class="text-xs font-black text-white">Buyer Changed Mind</div><div class="text-[10px] text-emerald-400 font-black mt-0.5">Full refund before the store accepts</div><div class="text-[10px] text-gray-400 mt-0.5">Cancel any time until the store accepts. You get everything back, including the escrow fee. After the store accepts, only the store can cancel.</div></div>
       </div>
     </div>
     <div class="bg-gray-950 border border-gray-800 rounded-xl p-3">
@@ -6898,7 +6900,7 @@ function openVendorProfile(userId){
 
   // Phone
   const phoneEl = el('vp-phone');
-  if(phoneEl) phoneEl.innerHTML = `📞 ${user?.phone || '—'}`;
+  if(phoneEl) phoneEl.innerHTML = `<button type="button" onclick="emCallUser('${userId}')" class="font-black text-emerald-400 underline">📞 Call</button>`;
 
   // Verified badge
   const verBadge = el('vp-verified-badge');
@@ -6909,11 +6911,13 @@ function openVendorProfile(userId){
   const allReviews = posts.flatMap(p => p.reviews||[]);
   const ps = partnerStats(userId);
   const avgRating = ps.count ? ps.avg.toFixed(1) : '—';
-  const joined = user?.joinedTs ? new Date(user.joinedTs).toLocaleDateString('en-NG',{month:'short',year:'numeric'}) : 'New';
+  const joinedTs = user?.joinedTs || (state.session && state.session.id === userId ? state.session.joinedTs : 0);
+  const joined = joinedTs ? new Date(joinedTs).toLocaleDateString('en-NG',{month:'short',year:'numeric'}) : '—';
   const postsStat = el('vp-stat-posts'); if(postsStat) postsStat.textContent = posts.length;
   const ordersStat = el('vp-stat-orders'); if(ordersStat) ordersStat.textContent = Math.max(allOrders.length, ps.orders);
   const ratingStat = el('vp-stat-rating'); if(ratingStat) ratingStat.textContent = ps.count ? `${avgRating}★` : '—';
   const memberStat = el('vp-stat-member'); if(memberStat) memberStat.textContent = joined;
+  const joinLine = el('vp-joined'); if(joinLine) joinLine.textContent = joinedTs ? 'Joined ' + new Date(joinedTs).toLocaleDateString('en-NG',{day:'numeric',month:'long',year:'numeric'}) : '';
 
   // Message + Follow buttons
   const msgBtn = el('vp-msg-btn');
@@ -6923,8 +6927,10 @@ function openVendorProfile(userId){
   }
   const saveBtn = el('vp-save-btn');
   if(saveBtn){
+    saveBtn.dataset.uid = userId;
     const paint = () => { const f = getFollowedUserIds().includes(userId); saveBtn.textContent = f ? 'Following' : 'Follow'; saveBtn.classList.toggle('active', f); };
-    saveBtn.onclick = () => { toggleFollowUser(userId); paint(); showPopupNotif('✅', getFollowedUserIds().includes(userId) ? 'Following' : 'Unfollowed', name); if(typeof renderFeed==='function') renderFeed(); };
+    saveBtn.style.display = (state.session && state.session.id === userId) ? 'none' : '';
+    saveBtn.onclick = () => emFollowClick(userId);
     paint();
   }
 
@@ -7676,7 +7682,7 @@ function buildPostCard(post){
             ${starsHtml ? `<div class="flex items-center gap-1 mt-1">${starsHtml}</div>` : ''}
           </div>
         </div>
-        ${isMine ? `<button onclick="event.stopPropagation(); openPostOptions('${post.id}')" class="post-menu-btn" aria-label="Post options">⋯</button>` : ''}
+        ${isMine ? `<button onclick="event.stopPropagation(); openPostOptions('${post.id}')" class="post-menu-btn" aria-label="Post options">⋯</button>` : (post.authorId ? followBtnHtml(post.authorId) : '')}
       </div>
 
       <!-- Text -->
@@ -8347,11 +8353,12 @@ function changeQty(delta){
 }
 
 function postDeliveryFee(post){
-  // Partner-set fee (naira). Pickup-only posts have no delivery fee. Fallback ₦200 when the Partner left it blank.
-  if(!post) return 200;
+  // The delivery fee is whatever the seller typed on the post. There is no default amount: no fee typed = no fee charged.
+  // Pickup-only posts never have one. The server works out the same number itself, so it cannot be changed from the phone.
+  if(!post) return 0;
   if(/pickup only|i come to you/i.test(post.deliveryMethod||'')) return 0;
-  const f=Number(post.deliveryFee);
-  return (post.deliveryFee!==undefined && post.deliveryFee!=='' && isFinite(f) && f>=0) ? Math.round(f) : 200;
+  const f = Number(post.deliveryFee);
+  return (post.deliveryFee!==undefined && post.deliveryFee!=='' && isFinite(f) && f>0) ? Math.round(f) : 0;
 }
 window.postDeliveryFee=postDeliveryFee;
 function updateOrderTotal(){
@@ -8828,6 +8835,10 @@ function submitPost(){
     const fp = parseFloat(el('food-price')?.value);
     if(!fn){ showPopupNotif('⚠️','Food Name Required','Enter the name of your food item.'); return; }
     if(!fp || fp <= 0){ showPopupNotif('⚠️','Price Required','Enter a valid price for your food.'); return; }
+    if(el('post-flash-sale')?.checked){
+      const fs = parseFloat(el('post-flash-price')?.value);
+      if(!fs || fs <= 0 || fs >= fp){ showPopupNotif('⚠️','Flash price needed','Type the flash sale price yourself. It must be lower than your normal price. Nothing is reduced automatically.'); return; }
+    }
   }
   if(isBiz){
     const bn = el('biz-service-name')?.value.trim();
@@ -10406,18 +10417,40 @@ function getFollowedUserIds(){
 }
 
 function toggleFollowUser(userId){
+  // posts-live.js replaces this with the version that saves to the server; this one works offline / demo
   let f = getFollowedUserIds();
   f = f.includes(userId) ? f.filter(x => x !== userId) : f.concat(userId);
-  localStorage.setItem('ememart_following', JSON.stringify(f));
+  try{ localStorage.setItem('ememart_following', JSON.stringify(f)); }catch(e){}
   if(state.session){ state.session.following = f; }
 }
 
 function followUser(userId){
-  let following = getFollowedUserIds();
-  if(!following.includes(userId)){
-    following.push(userId);
-    localStorage.setItem('ememart_following', JSON.stringify(following));
-  }
+  if(!getFollowedUserIds().includes(userId)) toggleFollowUser(userId);
+}
+
+// Follow / Following pill used on feed cards and the post page
+function followBtnHtml(userId, big){
+  if(state.session && state.session.id === userId) return '';
+  const on = getFollowedUserIds().includes(userId);
+  const cls = on ? 'text-gray-300 border-gray-600 bg-gray-800/60' : 'text-emerald-400 border-emerald-700 bg-emerald-950/30';
+  return `<button type="button" data-follow="${userId}" onclick="event.stopPropagation(); emFollowClick('${userId}')" class="follow-pill flex-shrink-0 ${big?'text-[11px] px-3 py-1.5':'text-[10px] px-2.5 py-1'} font-black rounded-full border ${cls} whitespace-nowrap">${on ? 'Following' : '+ Follow'}</button>`;
+}
+function emRepaintFollow(userId){
+  const on = getFollowedUserIds().includes(userId);
+  document.querySelectorAll('[data-follow="'+userId+'"]').forEach(b => {
+    b.textContent = on ? 'Following' : '+ Follow';
+    b.classList.toggle('text-gray-300', on); b.classList.toggle('border-gray-600', on); b.classList.toggle('bg-gray-800/60', on);
+    b.classList.toggle('text-emerald-400', !on); b.classList.toggle('border-emerald-700', !on); b.classList.toggle('bg-emerald-950/30', !on);
+  });
+  const vp = el('vp-save-btn'); if(vp && vp.dataset.uid === userId){ vp.textContent = on ? 'Following' : 'Follow'; vp.classList.toggle('active', on); }
+}
+async function emFollowClick(userId){
+  if(!state.session){ showPopupNotif('🔐','Sign In','Sign in to follow people and see their posts under Follows.'); return; }
+  await toggleFollowUser(userId);
+  emRepaintFollow(userId);
+  const on = getFollowedUserIds().includes(userId);
+  showPopupNotif(on ? '✅' : '👋', on ? 'Following' : 'Unfollowed', on ? 'Their posts now show under Follows.' : 'Removed from Follows.');
+  if(state.feedTab === 'following' && typeof renderFeed==='function') renderFeed();
 }
 
 // Extend renderFeed to handle following & nearby tabs
@@ -11527,6 +11560,7 @@ function openPostDetail(postId){
     sellerAvEl.textContent = (post.authorName||'?').charAt(0).toUpperCase();
   }
   el('pd-seller-name').textContent = post.authorName || 'User';
+  { const fs = el('pd-follow-slot'); if(fs) fs.innerHTML = post.authorId ? followBtnHtml(post.authorId, true) : ''; }
   { const f = (typeof vFlags==='function') ? vFlags(post.authorId, Object.assign({}, user, {verified: user?.verified || post.verified, businessVerified: post.businessVerified})) : {u:!!user?.verified, b:false};
     const sv = el('pd-seller-verified'); sv.innerHTML = (typeof vTicks==='function' ? vTicks(f.u, f.b, 12) : '') + ' ' + (f.b ? 'Verified business' : 'Verified user');
     sv.classList.toggle('hidden', !(f.u || f.b)); }
@@ -11541,7 +11575,7 @@ function openPostDetail(postId){
   el('pd-seller-rating').textContent = rating > 0 ? `${'★'.repeat(Math.round(rating))} ${rating.toFixed(1)} (${(post.reviews||[]).length})` : '';
   el('pd-seller-location').textContent = post.location || user?.town || '';
   el('pd-seller-dot').classList.toggle('hidden', !post.location && !user?.town);
-  el('pd-seller-joined').textContent = user?.joinedTs ? 'Joined ' + new Date(user.joinedTs).toLocaleDateString('en-NG',{month:'short',year:'numeric'}) : '';
+  el('pd-seller-joined').textContent = (user?.joinedTs || (state.session && state.session.id === post.authorId && state.session.joinedTs)) ? 'Joined ' + new Date(user?.joinedTs || state.session.joinedTs).toLocaleDateString('en-NG',{month:'short',year:'numeric'}) : '';
 
   // 3. Post content
   el('pd-role-badge').className = `text-[8px] font-black px-1.5 py-0.5 rounded-full border ${roleColors[roleKey]}`;
@@ -11656,6 +11690,12 @@ function openPostDetail(postId){
   document.body.style.overflow = 'hidden';
 }
 
+function emOpenSellerProfile(){
+  const id = _pdAuthorId;
+  if(!id) return;
+  closePostDetail();
+  openVendorProfile(id);
+}
 function closePostDetail(){
   el('post-detail-modal').classList.add('hidden');
   document.body.style.overflow = '';
@@ -11716,12 +11756,34 @@ function pdRequestCallback(){
   pdStartChat();
 }
 
+// The number people gave when they signed up is the call number. It is fetched only when someone taps Call.
+async function emGetCallNumber(userId){
+  let raw = '';
+  try{
+    if(window.sb && window.EMEMART_BACKEND && window.EMEMART_BACKEND.mode === 'live'){
+      const r = await window.sb.rpc('get_call_number', { p_user: userId });
+      if(!r.error && r.data) raw = String(r.data);
+      else if(r.error && /rate/i.test(r.error.message||'')) return { error:'Too many calls started. Try again in a little while.' };
+    } else {
+      const u = (state.users||[]).find(x => x.id === userId); raw = (u && u.phone) || '';
+    }
+  }catch(e){}
+  let d = raw.replace(/[^\d+]/g,'');
+  if(!d) return { error:'' };
+  if(d.startsWith('+')) return { tel:d };
+  if(d.startsWith('234')) return { tel:'+'+d };
+  if(d.startsWith('0')) return { tel:'+234'+d.slice(1) };
+  return { tel:'+234'+d };
+}
+async function emCallUser(userId){
+  if(!state.session){ showPopupNotif('🔐','Sign In','Sign in to call sellers.'); return; }
+  const r = await emGetCallNumber(userId);
+  if(r.tel){ window.location.href = 'tel:' + r.tel; return; }
+  showPopupNotif('📞','Cannot call', r.error || 'We could not get this number. Tap Send Message to reach them.');
+}
 function pdCallSeller(){
   const post = state.posts.find(p => p.id === _pdPostId);
-  const user = state.users?.find(u => u.id === post?.authorId);
-  const phone = user?.phone;
-  if(phone){ window.location.href = `tel:${phone}`; }
-  else { showPopupNotif('📞','No Number','This seller has not added a phone number to their profile.'); }
+  if(post) emCallUser(post.authorId);
 }
 
 function pdDoOrder(){
@@ -12081,6 +12143,7 @@ function syncAccountDisplay(){
     const townEl  = el('acc-town');     if(townEl)  townEl.textContent  = s.town  || '—';
     const lgaEl   = el('acc-lga');      if(lgaEl)   lgaEl.textContent   = s.lga   || '—';
     const stateEl = el('acc-state');    if(stateEl) stateEl.textContent = s.state || '—';
+    const joinEl  = el('acc-joined');   if(joinEl)  joinEl.textContent  = s.joinedTs ? new Date(s.joinedTs).toLocaleDateString('en-NG',{day:'numeric',month:'long',year:'numeric'}) : '—';
     const numEl   = el('acc-num');      if(numEl)   numEl.textContent   = s.accountNum || ('EM-' + s.id);
     const balEl   = el('acc-balance');  if(balEl)   balEl.textContent   = _balanceHidden ? '₦ ••••••' : fmtCurrency(s.balance||0);
     const avatarEl= el('acc-avatar');   if(avatarEl) renderAccAvatar();
@@ -12439,7 +12502,7 @@ function renderMyOrders(){
   myOrders.sort((a,b)=>b.ts-a.ts).forEach(o=>{
     const div=document.createElement('div');
     div.className='bg-gray-950 border border-gray-800 rounded-xl p-3 flex flex-col gap-1.5';
-    const canCancel=o.status==='pending'&&(Date.now()-o.ts)<5*60*1000;
+    const canCancel=o.status==='pending'&&(window.EMEMART_BACKEND&&window.EMEMART_BACKEND.mode==='live'?!!o.acceptBy:(Date.now()-o.ts)<5*60*1000);
     div.innerHTML=`<div class="flex justify-between items-start"><div class="text-xs font-black text-white">${o.foodName||'Order'}</div><span class="text-[9px] font-black ${sc[o.status]||'text-gray-400'}">${sl[o.status]||o.status}</span></div><div class="text-[9px] text-gray-400">From <strong class="text-gray-300">${o.authorName||'Store'}</strong> · ${new Date(o.ts).toLocaleString()}</div><div class="flex justify-between items-center"><span class="text-[10px] text-emerald-400 font-black mono">₦${fmt(o.total||0)}</span><div class="flex gap-1">${o.status==='delivered'&&o.escrow?`<button onclick="releaseEscrow('${o.postId}','${o.id}')" class="btn-sm-primary text-[8px] py-1 px-2">💰 Release</button>`:''}${canCancel?`<button onclick="cancelOrder('${o.postId}','${o.id}')" class="text-[8px] font-black text-red-400 border border-red-900 px-2 py-1 rounded-lg">Cancel</button>`:''}<button onclick="showOrderReceipt('${o.id}')" class="text-[8px] font-black text-gray-400 border border-gray-700 px-2 py-1 rounded-lg">📄</button></div></div>`;
     w.appendChild(div);
   });
@@ -13171,6 +13234,10 @@ function showPostPreview(){
     const fp = parseFloat(el('food-price')?.value);
     if(!fn){ showPopupNotif('⚠️','Food Name Required','Enter the name of your food item.'); return; }
     if(!fp || fp <= 0){ showPopupNotif('⚠️','Price Required','Enter a valid price for your food.'); return; }
+    if(el('post-flash-sale')?.checked){
+      const fs = parseFloat(el('post-flash-price')?.value);
+      if(!fs || fs <= 0 || fs >= fp){ showPopupNotif('⚠️','Flash price needed','Type the flash sale price yourself. It must be lower than your normal price. Nothing is reduced automatically.'); return; }
+    }
   }
   if(isBiz){
     const bn = el('biz-service-name')?.value.trim();
@@ -13224,10 +13291,10 @@ function showPostPreview(){
   if(flashEnabled && isFood && flashInfo && flashDetail){
     flashInfo.classList.remove('hidden');
     const orig = parseFloat(el('food-price')?.value) || 0;
-    const sale = parseFloat(el('post-flash-price')?.value) || Math.floor(orig * 0.8);
+    const sale = parseFloat(el('post-flash-price')?.value) || 0;
     const saving = orig - sale;
     const pct = orig > 0 ? Math.round((saving/orig)*100) : 0;
-    flashDetail.textContent = `₦${fmt(orig)} → ₦${fmt(sale)} · Buyers save ₦${fmt(saving)} (${pct}% off)`;
+    flashDetail.textContent = (sale > 0 && sale < orig) ? `₦${fmt(orig)} → ₦${fmt(sale)} · Buyers save ₦${fmt(saving)} (${pct}% off)` : 'Enter a flash price lower than your normal price.';
   } else {
     flashInfo?.classList.add('hidden');
   }
@@ -13288,7 +13355,7 @@ function buildPreviewPost(){
     post.flashSale    = el('post-flash-sale')?.checked || false;
     post.originalPrice = post.price;
     if(post.flashSale){
-      post.flashPrice = parseFloat(el('post-flash-price')?.value) || Math.floor(post.price * 0.8);
+      post.flashPrice = parseFloat(el('post-flash-price')?.value) || 0;   // only the price the seller types; nothing is discounted automatically
     }
     applyFoodRetention(post);   // 24h, leave open (verified) or pre-order: see rules.js
   } else if(isBiz){
@@ -14931,7 +14998,7 @@ function applyBalanceVisibility(){
 
     <!-- Cancellation note -->
     <div class="bg-amber-950/20 border border-amber-900/30 rounded-xl p-2.5 text-[10px] text-amber-300 leading-relaxed">
-      ⏱️ <strong>Cancellation:</strong> Free within 5 minutes of placing. After 5 mins, store approval is required. Escrow fees are non-refundable on cancellation.
+      ⏱️ <strong>Cancellation:</strong> You can cancel at any time until the store accepts your order. You get all your money back, including the escrow fee. After the store accepts, message the store or open a dispute.
     </div>
 
     <!-- Escrow toggle -->
@@ -17288,7 +17355,7 @@ function refreshAvailableOrders(){
           vendorAddr: p.town || 'Lagos',
           buyerAddr : o.deliveryAddress || 'Buyer Location',
           amount    : o.total || 0,
-          deliveryFee: calcDeliveryFee(3),
+          deliveryFee: Number(o.deliveryFee)||0,
           distance  : (Math.random()*4+0.5).toFixed(1),
           ts        : o.ts,
           hasEscrow : !!o.escrow
@@ -17718,7 +17785,7 @@ function buildPreviewPostObject(){
     post.flashSale    = el('post-flash-sale')?.checked || false;
     post.originalPrice = post.price;
     if(post.flashSale){
-      post.flashPrice = parseFloat(el('post-flash-price')?.value) || Math.floor(post.price * 0.8);
+      post.flashPrice = parseFloat(el('post-flash-price')?.value) || 0;   // only the price the seller types; nothing is discounted automatically
     }
     applyFoodRetention(post);   // 24h, leave open (verified) or pre-order: see rules.js
   } else if(isBiz){
@@ -17915,13 +17982,13 @@ function cancelOrder(postId,orderId){
   const post=state.posts.find(p=>p.id===postId);
   const order=post?.orders?.find(o=>o.id===orderId);
   if(!order)return;
-  if(Date.now()-order.ts<5*60*1000){
+  if(order.status==='pending'){   // not accepted yet: cancel any time, full refund including the escrow fee
     order.status='cancelled';
-    if(order.escrow&&state.session)state.session.balance+=(order.total||0)-45;
+    if(order.escrow&&state.session)state.session.balance+=(order.total||0);
     syncAccountDisplay();renderBuyerOrders();
-    showPopupNotif('✅','Cancelled','Order cancelled free within 5-minute window. Escrow refunded minus fees.');
+    showPopupNotif('✅','Cancelled','Order cancelled. Your money is back in your wallet in full.');
   } else {
-    showPopupNotif('⚠️','Too Late','5-minute free cancel window has passed. Contact the store.');
+    showPopupNotif('⚠️','Already accepted','The store has accepted this order. Message them, or open a dispute if there is a problem.');
   }
 }
 
@@ -18202,6 +18269,10 @@ function previewPost(){
     const fp = parseFloat(el('food-price')?.value);
     if(!fn){ showPopupNotif('⚠️','Food Name Required','Enter the name of your food item.'); return; }
     if(!fp || fp <= 0){ showPopupNotif('⚠️','Price Required','Enter a valid price for your food.'); return; }
+    if(el('post-flash-sale')?.checked){
+      const fs = parseFloat(el('post-flash-price')?.value);
+      if(!fs || fs <= 0 || fs >= fp){ showPopupNotif('⚠️','Flash price needed','Type the flash sale price yourself. It must be lower than your normal price. Nothing is reduced automatically.'); return; }
+    }
   }
   if(isBiz){
     const bn = el('biz-service-name')?.value.trim();
@@ -18255,10 +18326,10 @@ function previewPost(){
   if(flashEnabled && isFood && flashInfo && flashDetail){
     flashInfo.classList.remove('hidden');
     const orig = parseFloat(el('food-price')?.value) || 0;
-    const sale = parseFloat(el('post-flash-price')?.value) || Math.floor(orig * 0.8);
+    const sale = parseFloat(el('post-flash-price')?.value) || 0;
     const saving = orig - sale;
     const pct = orig > 0 ? Math.round((saving/orig)*100) : 0;
-    flashDetail.textContent = `₦${fmt(orig)} → ₦${fmt(sale)} · Buyers save ₦${fmt(saving)} (${pct}% off)`;
+    flashDetail.textContent = (sale > 0 && sale < orig) ? `₦${fmt(orig)} → ₦${fmt(sale)} · Buyers save ₦${fmt(saving)} (${pct}% off)` : 'Enter a flash price lower than your normal price.';
   } else {
     flashInfo?.classList.add('hidden');
   }
@@ -18731,12 +18802,13 @@ function verifyPinPress(digit){
     <div id="pd-secure" class="pd-secure mx-3 mt-3"></div>
 
     <!-- 6. Partner card -->
-    <div id="pd-seller-card" class="pd-card mx-3 mt-3 flex flex-wrap gap-3 items-start cursor-pointer active:opacity-80 transition" onclick="openVendorProfile(_pdAuthorId)">
+    <div id="pd-seller-card" class="pd-card mx-3 mt-3 flex flex-wrap gap-3 items-start cursor-pointer active:opacity-80 transition" onclick="emOpenSellerProfile()">
       <div id="pd-seller-avatar" class="w-14 h-14 rounded-2xl bg-emerald-700 flex items-center justify-center text-2xl font-black text-white flex-shrink-0 overflow-hidden border-2 border-gray-700"></div>
       <div class="flex-1 min-w-0">
         <div class="text-[10px] font-bold text-gray-500 mb-0.5">Sold by</div>
         <div class="flex items-center gap-1.5 flex-wrap">
           <span id="pd-seller-name" class="font-black text-white text-sm"></span>
+          <span id="pd-follow-slot"></span>
           <span id="pd-seller-verified" class="hidden text-[9px] bg-emerald-900/50 text-emerald-400 border border-emerald-800/50 px-1.5 py-0.5 rounded-full font-black">✓ VERIFIED</span>
         </div>
         <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
@@ -19609,9 +19681,9 @@ function requirePin(action, callback){
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="rules.js?v=20261202c"></script>
-<script src="backend.js?v=20261202c"></script>
-<script src="posts-live.js?v=20261202a"></script>
-<script src="orders-live.js?v=20261202b"></script>
+<script src="backend.js?v=20261203a"></script>
+<script src="posts-live.js?v=20261203a"></script>
+<script src="orders-live.js?v=20261203a"></script>
 <script src="programs-live.js?v=20261202b"></script>
 <script src="partners-live.js?v=20261118a"></script>
 <script src="notifications-live.js?v=20261130a"></script>
