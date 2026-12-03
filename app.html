@@ -467,6 +467,12 @@ document.addEventListener('click', function askOnce(){
   body:not(.light) #home-sticky .search-bar input::placeholder{color:#cbd5e1}
   #home-sticky #search-filters-panel,#home-sticky #food-cat-panel{background:rgba(255,255,255,.92)}
   body:not(.light) #home-sticky #search-filters-panel,body:not(.light) #home-sticky #food-cat-panel{background:rgba(17,24,39,.94)}
+  /* the All / Food / Riders / Artisans / Follows / Nearby tabs float too, just under the search area */
+  #community-section{overflow:visible !important;background:transparent !important;border-color:transparent !important}
+  #community-section .feed-tabs-fit{position:sticky;top:calc(var(--hdr-h,64px) + var(--sticky-h,0px));z-index:44;background:transparent !important;border-bottom:0 !important;margin:0 -12px;padding:0 6px}
+  /* white text with a dark edge, like TikTok, readable over any picture */
+  body #community-section .feed-tabs-fit .feed-tab-btn{background:transparent !important;border-top:0;border-left:0;border-right:0;color:#fff !important;font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.75)}
+  body #community-section .feed-tabs-fit .feed-tab-btn.active{color:#fff !important;background:transparent !important;border-bottom:2px solid #34d399 !important}
 
   .search-bar input{background:#111827;border:1.5px solid #1f2937;border-radius:14px;padding:10px 14px 10px 38px;font-size:13px;color:#f9fafb;width:100%;outline:none;transition:border-color .15s;}
   .search-bar input:focus{border-color:#10b981;}
@@ -19205,7 +19211,8 @@ window.EMEMART_SHOW_DEMO = true;
 <script>
 /* keep the floating search bar just under the top bar, even when the broadcast strip appears or the screen turns */
 (function(){
-  function setH(){ try{ var h=document.getElementById('app-header'); if(h) document.documentElement.style.setProperty('--hdr-h', h.offsetHeight+'px'); }catch(e){} }
+  function setH(){ try{ var h=document.getElementById('app-header'); if(h) document.documentElement.style.setProperty('--hdr-h', h.offsetHeight+'px'); var k=document.getElementById('home-sticky'); document.documentElement.style.setProperty('--sticky-h', (k?k.offsetHeight:0)+'px'); }catch(e){} }
+  var t2=setInterval(function(){ var k=document.getElementById('home-sticky'); if(k&&window.ResizeObserver){ clearInterval(t2); new ResizeObserver(setH).observe(k); setH(); } },200); setTimeout(function(){clearInterval(t2)},8000);
   window.addEventListener('load', setH); window.addEventListener('resize', setH);
   if(window.ResizeObserver){ var t=setInterval(function(){ var h=document.getElementById('app-header'); if(h){ clearInterval(t); new ResizeObserver(setH).observe(h); setH(); } },200); setTimeout(function(){clearInterval(t)},8000); }
   setH();
