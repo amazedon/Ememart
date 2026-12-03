@@ -469,10 +469,10 @@ document.addEventListener('click', function askOnce(){
   body:not(.light) #home-sticky #search-filters-panel,body:not(.light) #home-sticky #food-cat-panel{background:rgba(17,24,39,.94)}
   /* the All / Food / Riders / Artisans / Follows / Nearby tabs float too, just under the search area */
   #community-section{overflow:visible !important;background:transparent !important;border-color:transparent !important}
-  #community-section .feed-tabs-fit{position:sticky;top:calc(var(--hdr-h,64px) + var(--sticky-h,0px));z-index:44;background:transparent !important;border-bottom:0 !important;margin:0 -12px;padding:0 6px}
-  /* white text with a dark edge, like TikTok, readable over any picture */
-  body #community-section .feed-tabs-fit .feed-tab-btn{background:transparent !important;border-top:0;border-left:0;border-right:0;color:#fff !important;font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.75)}
-  body #community-section .feed-tabs-fit .feed-tab-btn.active{color:#fff !important;background:transparent !important;border-bottom:2px solid #34d399 !important}
+  #community-section .feed-tabs-fit{position:sticky;top:calc(var(--hdr-h,64px) + var(--sticky-h,0px));z-index:44;margin:6px 0 4px;padding:3px;gap:2px;border:1px solid rgba(255,255,255,.22) !important;border-radius:999px;background:rgba(15,23,42,.38) !important;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+  /* a light glass pill: pictures still show through, white text is readable on any page or photo */
+  body #community-section .feed-tabs-fit .feed-tab-btn{background:transparent !important;border:0 !important;border-radius:999px;padding:9px 1px;color:#fff !important;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.6);transition:background .18s,color .18s}
+  body #community-section .feed-tabs-fit .feed-tab-btn.active{background:#10b981 !important;color:#fff !important;text-shadow:none;box-shadow:0 2px 8px rgba(16,185,129,.45)}
 
   .search-bar input{background:#111827;border:1.5px solid #1f2937;border-radius:14px;padding:10px 14px 10px 38px;font-size:13px;color:#f9fafb;width:100%;outline:none;transition:border-color .15s;}
   .search-bar input:focus{border-color:#10b981;}
