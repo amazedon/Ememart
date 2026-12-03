@@ -452,17 +452,21 @@ document.addEventListener('click', function askOnce(){
   .btn-sm-outline{background:transparent;color:#34d399;border:1px solid #065f46;font-weight:800;font-size:10px;text-transform:uppercase;letter-spacing:.04em;padding:5px 12px;border-radius:8px;cursor:pointer;transition:all .12s}
   .btn-sm-outline:hover{background:#022c22;border-color:#10b981}
   .search-bar{position:relative;display:flex;align-items:center;}
-  /* Top bar floats over the feed like TikTok: frosted glass, content scrolls under it. Search and filter buttons stay with it. */
-  body #app-header{background:linear-gradient(to bottom,rgba(3,7,18,.78),rgba(3,7,18,.50)) !important;-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border-bottom:0 !important;box-shadow:none !important}
-  body.light #app-header{background:linear-gradient(to bottom,rgba(255,255,255,.82),rgba(255,255,255,.55)) !important}
-  #home-sticky{position:sticky;top:var(--hdr-h,64px);z-index:45;display:flex;flex-direction:column;gap:8px;margin:-12px -12px 0;padding:10px 12px 16px;max-height:calc(100vh - var(--hdr-h,64px) - 76px);max-height:calc(100dvh - var(--hdr-h,64px) - 76px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+  /* Top bar floats over the feed like TikTok: no band, no blur, so the pictures show through. Text carries a soft outline so it stays readable on anything. */
+  body #app-header{background:transparent !important;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:0 !important;box-shadow:none !important}
+  #app-header #broadcast-bar{background:rgba(3,7,18,.72)}
+  #app-header h1,#app-header .mono{text-shadow:0 0 3px rgba(255,255,255,.95),0 0 8px rgba(255,255,255,.9),0 0 14px rgba(255,255,255,.7)}
+  body:not(.light) #app-header h1,body:not(.light) #app-header .mono{text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 10px rgba(0,0,0,.8)}
+  #app-header #menu-btn{background:rgba(255,255,255,.45) !important;box-shadow:0 0 0 1px rgba(15,23,42,.12)}
+  body:not(.light) #app-header #menu-btn{background:rgba(17,24,39,.45) !important;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+  #home-sticky{position:sticky;top:var(--hdr-h,64px);z-index:45;display:flex;flex-direction:column;gap:8px;margin:-12px -12px 0;padding:10px 12px 8px;max-height:calc(100vh - var(--hdr-h,64px) - 76px);max-height:calc(100dvh - var(--hdr-h,64px) - 76px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:transparent}
   #home-sticky::-webkit-scrollbar{display:none}
-  #home-sticky::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(to bottom,rgba(3,7,18,.50),rgba(3,7,18,.32) 60%,rgba(3,7,18,0));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);-webkit-mask-image:linear-gradient(to bottom,#000 70%,transparent);mask-image:linear-gradient(to bottom,#000 70%,transparent)}
-  body.light #home-sticky::before{background:linear-gradient(to bottom,rgba(255,255,255,.62),rgba(255,255,255,.40) 60%,rgba(255,255,255,0))}
-  #home-sticky .fc-btn{background:rgba(17,24,39,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-  body.light #home-sticky .fc-btn{background:rgba(255,255,255,.88)}
-  #home-sticky .search-bar input{background:rgba(17,24,39,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-  body.light #home-sticky .search-bar input{background:rgba(255,255,255,.88)}
+  #home-sticky .fc-btn,#home-sticky .search-bar input{background:rgba(255,255,255,.38) !important;border:1px solid rgba(15,23,42,.22) !important;color:#0f172a;text-shadow:0 0 3px rgba(255,255,255,.95),0 0 8px rgba(255,255,255,.8);box-shadow:none}
+  body:not(.light) #home-sticky .fc-btn,body:not(.light) #home-sticky .search-bar input{background:rgba(17,24,39,.40) !important;border-color:rgba(255,255,255,.22) !important;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+  #home-sticky .search-bar input::placeholder{color:#475569;opacity:1}
+  body:not(.light) #home-sticky .search-bar input::placeholder{color:#cbd5e1}
+  #home-sticky #search-filters-panel,#home-sticky #food-cat-panel{background:rgba(255,255,255,.92)}
+  body:not(.light) #home-sticky #search-filters-panel,body:not(.light) #home-sticky #food-cat-panel{background:rgba(17,24,39,.94)}
 
   .search-bar input{background:#111827;border:1.5px solid #1f2937;border-radius:14px;padding:10px 14px 10px 38px;font-size:13px;color:#f9fafb;width:100%;outline:none;transition:border-color .15s;}
   .search-bar input:focus{border-color:#10b981;}
