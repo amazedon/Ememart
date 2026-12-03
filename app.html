@@ -452,6 +452,18 @@ document.addEventListener('click', function askOnce(){
   .btn-sm-outline{background:transparent;color:#34d399;border:1px solid #065f46;font-weight:800;font-size:10px;text-transform:uppercase;letter-spacing:.04em;padding:5px 12px;border-radius:8px;cursor:pointer;transition:all .12s}
   .btn-sm-outline:hover{background:#022c22;border-color:#10b981}
   .search-bar{position:relative;display:flex;align-items:center;}
+  /* Top bar floats over the feed like TikTok: frosted glass, content scrolls under it. Search and filter buttons stay with it. */
+  body #app-header{background:linear-gradient(to bottom,rgba(3,7,18,.78),rgba(3,7,18,.50)) !important;-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border-bottom:0 !important;box-shadow:none !important}
+  body.light #app-header{background:linear-gradient(to bottom,rgba(255,255,255,.82),rgba(255,255,255,.55)) !important}
+  #home-sticky{position:sticky;top:var(--hdr-h,64px);z-index:45;display:flex;flex-direction:column;gap:8px;margin:-12px -12px 0;padding:10px 12px 16px;max-height:calc(100vh - var(--hdr-h,64px) - 76px);max-height:calc(100dvh - var(--hdr-h,64px) - 76px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+  #home-sticky::-webkit-scrollbar{display:none}
+  #home-sticky::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(to bottom,rgba(3,7,18,.50),rgba(3,7,18,.32) 60%,rgba(3,7,18,0));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);-webkit-mask-image:linear-gradient(to bottom,#000 70%,transparent);mask-image:linear-gradient(to bottom,#000 70%,transparent)}
+  body.light #home-sticky::before{background:linear-gradient(to bottom,rgba(255,255,255,.62),rgba(255,255,255,.40) 60%,rgba(255,255,255,0))}
+  #home-sticky .fc-btn{background:rgba(17,24,39,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  body.light #home-sticky .fc-btn{background:rgba(255,255,255,.88)}
+  #home-sticky .search-bar input{background:rgba(17,24,39,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  body.light #home-sticky .search-bar input{background:rgba(255,255,255,.88)}
+
   .search-bar input{background:#111827;border:1.5px solid #1f2937;border-radius:14px;padding:10px 14px 10px 38px;font-size:13px;color:#f9fafb;width:100%;outline:none;transition:border-color .15s;}
   .search-bar input:focus{border-color:#10b981;}
   .search-bar .search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#6b7280;width:20px;height:20px;pointer-events:none;}
@@ -4249,6 +4261,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
     </div>
   </div>
 
+  <div id="home-sticky">
   <div class="search-bar">
     <svg class="search-icon ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"/></svg>
     <input type="text" id="global-search" placeholder="Search stores, food, artisans..." oninput="handleSearch(this.value)" onfocus="showRecentSearches()" autocomplete="off">
@@ -4328,6 +4341,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
     </div>
   </div>
   </div><!-- /filter-wrap -->
+  </div><!-- /home-sticky -->
   <div id="search-results-panel" class="hidden search-results"></div>
 
   <div id="map-view-panel" class="hidden flex-col gap-3">
@@ -19184,6 +19198,15 @@ window.EMEMART_SHOW_DEMO = true;
 })();
 </script>
 <script>document.addEventListener('DOMContentLoaded',function(){var b=document.getElementById('brand-logo');if(!b)return;document.querySelectorAll('img[data-brand]').forEach(function(i){i.src=b.src})});</script>
+<script>
+/* keep the floating search bar just under the top bar, even when the broadcast strip appears or the screen turns */
+(function(){
+  function setH(){ try{ var h=document.getElementById('app-header'); if(h) document.documentElement.style.setProperty('--hdr-h', h.offsetHeight+'px'); }catch(e){} }
+  window.addEventListener('load', setH); window.addEventListener('resize', setH);
+  if(window.ResizeObserver){ var t=setInterval(function(){ var h=document.getElementById('app-header'); if(h){ clearInterval(t); new ResizeObserver(setH).observe(h); setH(); } },200); setTimeout(function(){clearInterval(t)},8000); }
+  setH();
+})();
+</script>
 </body>
 </html>
 
