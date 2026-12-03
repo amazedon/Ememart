@@ -192,7 +192,7 @@
     var btn = E('place-order-btn'); var label = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Placing order...'; }
     var r = await api('POST', '/orders', {
-      post_id: post.id, quantity: _activeOrderQty, pin: bioP ? undefined : pin, bio: bioP || undefined, delivery_fee_kobo: Math.round((window.postDeliveryFee ? window.postDeliveryFee(post) : 200) * 100),
+      post_id: post.id, quantity: _activeOrderQty, pin: bioP ? undefined : pin, bio: bioP || undefined, delivery_fee_kobo: Math.round((window.postDeliveryFee ? window.postDeliveryFee(post) : 0) * 100),
       address: address, note: E('order-note').value.trim() || undefined,
     });
     if (btn) { btn.disabled = false; btn.textContent = label; }
@@ -210,10 +210,10 @@
     set('conf-qty', String(_activeOrderQty));
     set('conf-address', address);
     set('conf-escrow', '🔐 Escrow');
-    set('conf-amount', '₦' + fmt(unit * _activeOrderQty + (window.postDeliveryFee ? window.postDeliveryFee(post) : 200)));
+    set('conf-amount', '₦' + fmt(unit * _activeOrderQty + (window.postDeliveryFee ? window.postDeliveryFee(post) : 0)));
     set('conf-balance', '₦' + fmt(u.balance));
     set('conf-time', new Date().toLocaleString());
-    set('escrow-held-amount', '₦' + fmt(unit * _activeOrderQty + (window.postDeliveryFee ? window.postDeliveryFee(post) : 200)));
+    set('escrow-held-amount', '₦' + fmt(unit * _activeOrderQty + (window.postDeliveryFee ? window.postDeliveryFee(post) : 0)));
     var panel = E('conf-escrow-panel'); if (panel) panel.classList.remove('hidden');
     E('escrow-confirm-section') && E('escrow-confirm-section').classList.remove('hidden');
     E('escrow-released-section') && E('escrow-released-section').classList.add('hidden');
@@ -361,7 +361,7 @@
         var r = await api('POST', '/wallet/withdraw', r0);
         if (r.success) {
           await loadWallet();
-          var got = r.received_kobo != null ? ' You receive ' + naira(r.received_kobo) + ' after ' + naira(r.fee_kobo || 0) + ' in charges.' : '';
+          var got = r.charged_kobo != null ? ' Your wallet was charged ' + naira(r.charged_kobo) + ' (' + naira(r.received_kobo) + ' plus ' + naira(r.fee_kobo || 0) + ' in charges).' : '';
           return { success: true, new_balance: String(me() ? me().balance : 0), message: (r.status === 'success' ? 'Money sent to your bank.' : 'Transfer is being processed.') + got };
         }
         return r;
