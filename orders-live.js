@@ -153,6 +153,7 @@
         deliverBy: o.deliver_by ? new Date(o.deliver_by).getTime() : 0,
         autoReleaseAt: o.auto_release_at ? new Date(o.auto_release_at).getTime() : 0,
         deliveryCode: o.delivery_code || '', deliveryStatus: o.delivery_status || '',
+        isService: !!snap.type && snap.type !== 'food',
       });
     });
     try { renderVendorPortalOrders(); } catch (e) {}
@@ -197,6 +198,7 @@
     var address = E('order-address').value.trim();
     if (!address) { toast('⚠️', 'Address Required', 'Please enter your delivery address.'); E('order-address').classList.add('error'); return; }
     E('order-address').classList.remove('error');
+    if (window._hireMode && (E('order-note').value || '').trim().length < 5) { toast('⚠️', 'Describe the job', 'Tell them what needs to be done, so they can accept.'); return; }
     var pin = (E('order-pin') || {}).value || '';
     var bioP = window._bioPayload; window._bioPayload = null;
     if (!bioP && !/^\d{4}$/.test(pin)) { toast('⚠️', 'PIN Required', 'Enter your 4-digit PIN or use your fingerprint.'); return; }
@@ -205,19 +207,21 @@
     var r = await api('POST', '/orders', {
       post_id: post.id, quantity: _activeOrderQty, pin: bioP ? undefined : pin, bio: bioP || undefined, delivery_fee_kobo: Math.round((window.postDeliveryFee ? window.postDeliveryFee(post) : 0) * 100),
       address: address, note: E('order-note').value.trim() || undefined,
+      group_id: (window._activeGroup && window._activeGroup.postId === post.id) ? window._activeGroup.id : undefined,
     });
     if (btn) { btn.disabled = false; btn.textContent = label; }
     if (!r.success) { toast('❌', 'Order not placed', r.message || 'Please try again.'); return; }
+    window._activeGroup = null; try { E('order-address').readOnly = false; } catch (e) {}
     if (E('order-pin')) E('order-pin').value = '';
     try { emSaveAddress('Delivery', address); } catch (e) {}
     u.balance = Number(r.balance_kobo) / 100; u.wallet_balance = u.balance;
     E('order-checkout-modal').classList.add('hidden');
 
-    var unit = post.flashSale ? post.flashPrice : post.price;
+    var unit = post.isFood ? (post.flashSale ? post.flashPrice : post.price) : (Number(post.bizPrice) || post.price || 0);
     window._escrowOrderId = r.id; window._escrowPostId = post.id;
     var set = function (id, v) { var n = E(id); if (n) n.textContent = v; };
     set('conf-order-id', '#' + String(r.id).slice(0, 8).toUpperCase());
-    set('conf-food-name', post.foodName || 'Item');
+    set('conf-food-name', post.foodName || post.bizServiceName || 'Item');
     set('conf-vendor-name', post.authorName);
     set('conf-qty', String(_activeOrderQty));
     set('conf-address', address);
