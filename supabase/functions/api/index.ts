@@ -492,19 +492,30 @@ export async function last24hSum(uid: string, kinds: string[]): Promise<number> 
 export async function assertDailySpend(p: { id: string; verified: boolean; limit_overrides?: Record<string, number> | null }, amountKobo: number) {
   const lim = await limitsFor(p);
   const cap = Number(lim?.daily_spend ?? 1_000_000);
-  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-  const { data } = await admin.from("ledger_entries").select("amount_kobo, kind, meta")
+  // limits the person set for themselves (Account > Spending limits). They can only make the limit stricter, never looser.
+  const { data: ud } = await admin.from("user_data").select("value").eq("user_id", p.id).eq("key", "ememart_spend_limits").maybeSingle();
+  const mine = (ud?.value ?? {}) as { daily?: number; weekly?: number };
+  const myDaily = Math.round(Number(mine.daily) * 100), myWeekly = Math.round(Number(mine.weekly) * 100);
+  const capDay = myDaily > 0 ? Math.min(cap, myDaily) : cap;
+  const now = Date.now();
+  const since = new Date(now - (myWeekly > 0 ? 7 * 24 : 24) * 3600_000).toISOString();
+  const dayStart = now - 24 * 3600_000;
+  const { data } = await admin.from("ledger_entries").select("amount_kobo, kind, meta, created_at")
     .eq("user_id", p.id).gte("created_at", since)
     .in("kind", ["escrow_hold", "escrow_refund", "boost", "tier", "vtu", "vtu_refund", "adjustment"]);
-  let spent = 0;
+  let spent = 0, spentWeek = 0;
   for (const r of data ?? []) {
     const reason = (r.meta as { reason?: string } | null)?.reason;
     if (r.kind === "adjustment" && reason !== "transfer" && reason !== "tip") continue;
-    spent -= Number(r.amount_kobo);
+    spentWeek -= Number(r.amount_kobo);
+    if (new Date(r.created_at as string).getTime() >= dayStart) spent -= Number(r.amount_kobo);
   }
-  if (spent + amountKobo > cap) {
-    const left = Math.max(0, cap - spent);
-    throw new HttpError(400, `Daily spending limit reached. You can spend ${money(left)} more in the next 24 hours.`);
+  if (spent + amountKobo > capDay) {
+    const left = Math.max(0, capDay - spent);
+    throw new HttpError(400, `${capDay < cap ? "Your own daily spending limit" : "Daily spending limit"} reached. You can spend ${money(left)} more in the next 24 hours.`);
+  }
+  if (myWeekly > 0 && spentWeek + amountKobo > myWeekly) {
+    throw new HttpError(400, `Your own weekly spending limit reached. You can spend ${money(Math.max(0, myWeekly - spentWeek))} more this week.`);
   }
 }
 
