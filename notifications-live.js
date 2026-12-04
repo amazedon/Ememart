@@ -146,6 +146,26 @@
     if (r.error) { state.chats[pid].pop(); renderChatMessages(); inp.value = txt; toast('❌', 'Not sent', r.error.message); }
   };
 
+  // "Message seller" / "Is it available?" on a post: send it for real, then open the chat
+  window.pdStartChat = async function () {
+    var u = me(); if (!u) { toast('🔐', 'Sign In', 'Please sign in to chat.'); return; }
+    var inp = E('pd-chat-input'), msg = inp && inp.value ? inp.value.trim() : '';
+    if (!msg) { toast('⚠️', 'Empty', 'Please write a message first.'); return; }
+    var post = state.posts.find(function (p) { return p.id === _pdPostId; });
+    if (!post || !post.authorId) return;
+    if (post.authorId === u.id) { toast('⚠️', 'Not allowed', 'You cannot message yourself.'); return; }
+    var pid = pairId(u.id, post.authorId);
+    state.chats[pid] = state.chats[pid] || [];
+    var r = await sb.from('messages').insert({ sender_id: u.id, recipient_id: post.authorId, body: msg.slice(0, 2000) });
+    if (r.error) { toast('❌', 'Not sent', r.error.message); return; }
+    state.chats[pid].push({ sender: u.id, text: esc(msg), ts: Date.now() });
+    if (inp) inp.value = '';
+    closePostDetail();
+    await loadPeople([post.authorId]);
+    var pp = people[post.authorId] || {};
+    navTo('chat'); openChatWith(pid, pp.name || post.authorName || 'Seller', pp.role || 'user');
+  };
+
   // ---- live updates + start ------------------------------------------------------------------
   function subscribe() {
     var u = me(); if (!u || B._rt) return;
