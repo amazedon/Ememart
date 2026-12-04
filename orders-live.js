@@ -125,12 +125,23 @@
   }, 1000);
   function attachOrders() {
     if (!me() || typeof state === 'undefined') return;
+    state.posts = state.posts.filter(function (p) { return !p.ghost; });
     state.posts.forEach(function (p) { p.orders = []; });
     B.orders.forEach(function (o) {
       if (!STATUS[o.status]) return;                      // refunded / cancelled orders are not shown in the lists
-      var post = state.posts.find(function (p) { return p.id === o.post_id; });
-      if (!post) return;
       var snap = o.item_snapshot || {};
+      var post = state.posts.find(function (p) { return p.id === o.post_id; });
+      if (!post) {
+        // the post was removed or deleted: the order must still show, so keep a hidden stand-in built from the saved order details
+        var gid = 'gone-' + (o.post_id || o.id);
+        post = state.posts.find(function (p) { return p.id === gid; });
+        if (!post) {
+          post = { id: gid, ghost: true, expired: true, authorId: o.seller_id, authorName: esc(o.seller_name || 'Seller'), authorRole: 'vendor',
+            isFood: !snap.type || snap.type === 'food', foodName: esc(snap.title || 'Order'), text: esc(snap.title || 'Order'),
+            price: (snap.price_kobo || o.amount_kobo || 0) / 100, ts: new Date(o.created_at).getTime(), likes: [], comments: [], orders: [] };
+          state.posts.push(post);
+        }
+      }
       var total = (o.amount_kobo + o.fee_buyer_kobo - o.discount_kobo) / 100;
       post.orders.push({
         id: o.id, buyerId: o.buyer_id, buyerName: esc(o.buyer_name || 'Buyer'), buyerLocation: esc(o.delivery_address || ''),
@@ -198,6 +209,7 @@
     if (btn) { btn.disabled = false; btn.textContent = label; }
     if (!r.success) { toast('❌', 'Order not placed', r.message || 'Please try again.'); return; }
     if (E('order-pin')) E('order-pin').value = '';
+    try { emSaveAddress('Delivery', address); } catch (e) {}
     u.balance = Number(r.balance_kobo) / 100; u.wallet_balance = u.balance;
     E('order-checkout-modal').classList.add('hidden');
 
