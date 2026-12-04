@@ -1609,16 +1609,35 @@ orders.post("/orders", async (c) => {
     post_id: z.string().uuid(), quantity: z.number().int().min(1).max(100).default(1), pin: pinSchema.optional(), bio: bioSchema.optional(),
     delivery_fee_kobo: z.number().int().min(0).max(2_000_000).optional(),   // ignored: the fee comes from the seller's post, never from the phone
     address: z.string().min(3).max(300), note: z.string().max(500).optional(),
+    group_id: z.string().uuid().optional(),
   }));
   await confirmWithPinOrBio(p, b);
   const post = await visiblePost(b.post_id);
-  const deliveryKobo = postDeliveryKobo(post);
+  let deliveryKobo = postDeliveryKobo(post);
+  let address = b.address;
+  let grp: any = null;
+  if (b.group_id) {
+    const { data: g } = await admin.from("group_orders").select("*").eq("id", b.group_id).maybeSingle();
+    if (!g || g.status !== "open") throw new HttpError(400, "This group order is closed");
+    if (g.post_id !== post.id) throw new HttpError(400, "This group is for a different item");
+    grp = g; address = g.address;
+    if (g.host_id !== p.id) deliveryKobo = 0;   // one delivery for the group: only the host pays the fee
+    else {
+      const { count: hostDone } = await admin.from("group_members").select("user_id", { count: "exact", head: true }).eq("group_id", g.id).eq("user_id", p.id).not("order_id", "is", null);
+      if ((hostDone ?? 0) > 0) deliveryKobo = 0;
+    }
+  }
   if (post.type === "booking") throw new HttpError(400, "Use /bookings for pre-orders");
   if (post.extra && post.extra.qty !== undefined && Number(post.extra.qty) < b.quantity) throw new HttpError(400, "Not enough portions left");
   const unit = unitPriceKobo(post);
   await assertDailySpend(p, unit * b.quantity + deliveryKobo);
   const id = await placeFor(p.id, post, b.quantity, unit * b.quantity + deliveryKobo, { delivery_fee_kobo: deliveryKobo },
-    { delivery_fee_kobo: deliveryKobo, address: b.address, note: b.note });
+    { delivery_fee_kobo: deliveryKobo, address, note: b.note });
+  if (grp) {
+    await admin.from("orders").update({ group_id: grp.id }).eq("id", id);
+    await admin.from("group_members").upsert({ group_id: grp.id, user_id: p.id, order_id: id });
+    if (grp.host_id !== p.id) await notify(grp.host_id, "group_join", "Group order", `${p.full_name || "Someone"} joined "${grp.name}".`, { group: grp.id });
+  }
   const { data: bal } = await admin.from("wallets").select("balance_kobo").eq("user_id", p.id).single();
   const accMin = Number((await getSetting("escrow")).accept_minutes ?? 30);
   const heldKobo = await ledgerAbs(id, p.id, "escrow_hold");
@@ -1629,6 +1648,30 @@ orders.post("/orders", async (c) => {
   return c.json({ id, balance_kobo: bal?.balance_kobo ?? 0 }, 201);
 });
 
+orders.post("/groups", async (c) => {
+  const p = c.get("profile");
+  const b = await parseBody(c, z.object({ name: z.string().min(1).max(60), post_id: z.string().uuid(), address: z.string().min(3).max(300) }));
+  const post = await visiblePost(b.post_id);
+  if (post.author_id === p.id) throw new HttpError(400, "You cannot order from your own post");
+  const { data, error } = await admin.from("group_orders").insert({ host_id: p.id, name: b.name, post_id: post.id, address: b.address }).select("id").single();
+  if (error) throw new HttpError(400, error.message);
+  return c.json({ id: data.id }, 201);
+});
+orders.get("/groups/:id", async (c) => {
+  const { data: g } = await admin.from("group_orders").select("id, host_id, name, post_id, address, status, created_at").eq("id", c.req.param("id")).maybeSingle();
+  if (!g) throw new HttpError(404, "Group not found");
+  const { data: m } = await admin.from("group_members").select("user_id, order_id, created_at").eq("group_id", g.id);
+  const ids = [g.host_id, ...(m ?? []).map((x: any) => x.user_id)];
+  const { data: names } = await admin.from("profiles").select("id, full_name").in("id", ids);
+  const nm = (id: string) => (names ?? []).find((n: any) => n.id === id)?.full_name ?? "Member";
+  return c.json({ ...g, host_name: nm(g.host_id), members: (m ?? []).map((x: any) => ({ user_id: x.user_id, name: nm(x.user_id), ordered: !!x.order_id })) });
+});
+orders.post("/groups/:id/close", async (c) => {
+  const p = c.get("profile");
+  const { data } = await admin.from("group_orders").update({ status: "closed" }).eq("id", c.req.param("id")).eq("host_id", p.id).select("id").maybeSingle();
+  if (!data) throw new HttpError(404, "Group not found");
+  return c.json({ ok: true });
+});
 orders.get("/orders", async (c) => {
   const uid = c.get("uid");
   const { data } = await admin.from("orders").select("*").or(`buyer_id.eq.${uid},seller_id.eq.${uid}`).order("created_at", { ascending: false }).limit(100);
@@ -2606,12 +2649,28 @@ function needRider(c: any) {
   if (c.get("profile").role !== "rider") throw new HttpError(403, "Only riders can do this");
 }
 // Paid orders with a delivery address and no rider yet
-partners.get("/rider/jobs", async (c) => {
+async function needRiderOnline(c: any) {
   needRider(c);
+  const { data } = await admin.from("profiles").select("rider_online").eq("id", c.get("uid")).maybeSingle();
+  if (!data?.rider_online) throw new HttpError(403, "Go online to see and accept delivery jobs");
+}
+partners.get("/rider/jobs", async (c) => {
+  await needRiderOnline(c);
   const { data } = await admin.from("orders").select("id, item_snapshot, delivery_address, delivery_fee_kobo, note, created_at, seller_id")
     .eq("status", "held").is("rider_id", null).not("delivery_address", "is", null).order("created_at", { ascending: false }).limit(50);
   const bps = await riderBps();
   return c.json({ fee_bps: bps, jobs: (data ?? []).map((j: any) => ({ ...j, earn_kobo: j.delivery_fee_kobo - Math.floor(j.delivery_fee_kobo * bps / 10000) })) });
+});
+partners.get("/rider/online", async (c) => {
+  needRider(c);
+  const { data } = await admin.from("profiles").select("rider_online").eq("id", c.get("uid")).maybeSingle();
+  return c.json({ online: !!data?.rider_online });
+});
+partners.post("/rider/online", async (c) => {
+  needRider(c);
+  const b = await parseBody(c, z.object({ online: z.boolean() }));
+  await admin.from("profiles").update({ rider_online: b.online }).eq("id", c.get("uid"));
+  return c.json({ online: b.online });
 });
 partners.get("/rider/mine", async (c) => {
   needRider(c);
@@ -2643,7 +2702,7 @@ partners.post("/rider/jobs/:id/drop", async (c) => {
   return c.json({ ok: true });
 });
 partners.post("/rider/jobs/:id/accept", async (c) => {
-  needRider(c);
+  await needRiderOnline(c);
   // The "rider_id is null" condition makes this safe when two riders tap at the same time.
   const { data, error } = await admin.from("orders").update({ rider_id: c.get("uid"), delivery_status: "accepted", rider_accepted_at: new Date().toISOString() })
     .eq("id", c.req.param("id")).eq("status", "held").is("rider_id", null).select("id, buyer_id, seller_id").maybeSingle();
