@@ -203,4 +203,95 @@
     }).join('');
   };
   window.emUseAddress = function (i) { var a = window.emGetAddresses()[i], inp = E('order-address'); if (a && inp) inp.value = a.address; };
+
+  // ---------- 9. rider online / offline (the server only shows jobs to online riders) ----------
+  var callApi = window.callApi;
+  function paintOnline(on) {
+    var t = E('rider-online-toggle'), l = E('rider-online-label');
+    if (t) t.checked = !!on;
+    if (l) { l.textContent = on ? 'ONLINE' : 'OFFLINE'; l.className = 'text-[10px] font-black ' + (on ? 'text-emerald-400' : 'text-red-400'); }
+  }
+  async function setOnline(on) {
+    var u = me();
+    if (!u || u.role !== 'rider') { toast('⚠️', 'Riders only', 'Only registered riders can go online.'); paintOnline(false); return; }
+    var r = await callApi('POST', '/rider/online', { online: !!on });
+    if (r && r.success === false) { toast('❌', 'Could not change status', r.message || 'Try again.'); paintOnline(!on); return; }
+    paintOnline(on);
+    if (on) { toast('🟢', 'You are online', 'Delivery requests will show up now.'); if (window.refreshAvailableOrders) window.refreshAvailableOrders(); }
+    else { toast('🔴', 'You are offline', 'You will not see new delivery requests.'); var w = E('rider-available-list'); if (w) w.innerHTML = '<div class="text-center py-8 text-xs text-gray-500 italic">You are offline. Go online to see jobs.</div>'; }
+  }
+  window.toggleRiderOnline = setOnline; window.setRiderOnlineStatus = setOnline;
+  var _init = window.initRiderDashboard;
+  window.initRiderDashboard = async function () {
+    if (_init) _init.apply(this, arguments);
+    var u = me(); if (!u || u.role !== 'rider') return;
+    var r = await callApi('GET', '/rider/online');
+    paintOnline(!!(r && r.online));
+    if (!(r && r.online)) { var w = E('rider-available-list'); if (w) w.innerHTML = '<div class="text-center py-8 text-xs text-gray-500 italic">You are offline. Go online to see jobs.</div>'; }
+  };
+  var _raj = window.refreshAvailableOrders;
+  window.refreshAvailableOrders = async function () {
+    var t = E('rider-online-toggle');
+    if (t && !t.checked) { var w = E('rider-available-list'); if (w) w.innerHTML = '<div class="text-center py-8 text-xs text-gray-500 italic">You are offline. Go online to see jobs.</div>'; return; }
+    return _raj && _raj.apply(this, arguments);
+  };
+
+  // ---------- 10. group orders ----------------------------------------------------------------
+  var myGroup = null;
+  function groupLink(id) { return location.origin + location.pathname + '?group=' + id; }
+  async function paintMembers() {
+    var w = E('group-order-members'), cb = E('group-close-btn'), mk = E('group-create-btn');
+    if (!w) return;
+    if (!myGroup) { w.innerHTML = ''; if (cb) cb.classList.add('hidden'); if (mk) mk.classList.remove('hidden'); return; }
+    var r = await callApi('GET', '/groups/' + myGroup);
+    if (r && r.success === false) return;
+    w.innerHTML = '<div class="text-[10px] text-gray-400">Link: ' + groupLink(myGroup) + '</div>' +
+      (r.members || []).map(function (m) { return '<div class="text-xs text-gray-200">' + (m.ordered ? '✅ ' : '⏳ ') + (m.name || 'Member') + '</div>'; }).join('') +
+      '<button class="btn-sm-outline py-2 text-xs" onclick="emCopyGroupLink()">Copy link again</button>';
+    if (cb) cb.classList.toggle('hidden', r.status !== 'open'); if (mk) mk.classList.toggle('hidden', r.status === 'open');
+  }
+  window.emCopyGroupLink = function () { if (myGroup) { try { navigator.clipboard.writeText(groupLink(myGroup)); } catch (e) {} toast('📋', 'Link copied', 'Send it to your friends.'); } };
+  window.createGroupOrder = async function () {
+    if (!me()) { toast('🔐', 'Sign in required', 'Please sign in first.'); return; }
+    var name = (E('group-order-name').value || '').trim(), pid = E('group-order-post').value, addr = (E('group-order-address').value || '').trim();
+    if (!name) { toast('⚠️', 'Name required', 'Enter a group name.'); return; }
+    if (!/^[0-9a-f-]{36}$/.test(pid || '')) { toast('⚠️', 'Pick an item', 'Choose the food everyone will order.'); return; }
+    if (addr.length < 3) { toast('⚠️', 'Address required', 'Enter the delivery address for the group.'); return; }
+    var r = await callApi('POST', '/groups', { name: name, post_id: pid, address: addr });
+    if (!r || r.success === false) { toast('❌', 'Could not create group', (r && r.message) || 'Try again.'); return; }
+    myGroup = r.id;
+    try { navigator.clipboard.writeText(groupLink(r.id)); } catch (e) {}
+    toast('👥', 'Group created', 'Link copied. Now place your own order below, then share the link.');
+    window._activeGroup = { id: r.id, postId: pid, address: addr };
+    E('group-order-modal').classList.add('hidden');
+    startGroupOrder(pid, addr);
+  };
+  function startGroupOrder(pid, addr) {
+    var p = (state.posts || []).find(function (x) { return x.id === pid; });
+    if (!p) { toast('⚠️', 'Item not found', 'Open the post again.'); return; }
+    window.placeOrder(pid);
+    var a = E('order-address'); if (a) { a.value = addr; a.readOnly = true; }
+  }
+  window.emCloseGroup = async function () {
+    if (!myGroup) return;
+    var r = await callApi('POST', '/groups/' + myGroup + '/close');
+    if (r && r.success === false) { toast('❌', 'Could not close', r.message || 'Try again.'); return; }
+    toast('✅', 'Group closed', 'No one else can join.'); myGroup = null; paintMembers();
+  };
+  var _og = window.openGroupOrderModal;
+  window.openGroupOrderModal = function () { if (_og) _og.apply(this, arguments); paintMembers(); };
+  async function joinFromLink() {
+    var id = (new URLSearchParams(location.search).get('group') || '');
+    if (!/^[0-9a-f-]{36}$/.test(id) || !me()) return;
+    history.replaceState(null, '', location.pathname);
+    var g = await callApi('GET', '/groups/' + id);
+    if (!g || g.success === false) { toast('⚠️', 'Group not found', 'The link may be wrong.'); return; }
+    if (g.status !== 'open') { toast('⚠️', 'Group closed', g.host_name + ' closed this group order.'); return; }
+    if (g.host_id === me().id) { myGroup = id; return; }
+    var go = function () { window._activeGroup = { id: id, postId: g.post_id, address: g.address }; startGroupOrder(g.post_id, g.address); };
+    var msg = g.host_name + ' invited you to "' + g.name + '". It is delivered to one address and you only pay for your own order.';
+    if (typeof uiConfirm === 'function') uiConfirm('👥 Join group order? '+msg,{ok:'Order now'}).then(function (ok) { if (ok) go(); }); else go();
+  }
+  var gt = setInterval(function () { if (me() && state.posts && state.posts.length) { clearInterval(gt); joinFromLink(); } }, 800);
+  setTimeout(function () { clearInterval(gt); }, 30000);
 })();
