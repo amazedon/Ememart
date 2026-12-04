@@ -5038,6 +5038,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
           <h3 id="acc-name" class="text-base font-black text-white">—</h3>
           <span id="acc-role-label" class="text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-900/40 px-2 py-0.5 rounded-md font-bold tracking-wider uppercase mono">user profile</span>
         </div>
+        <button type="button" onclick="openAccMenu()" class="acc-grid-btn" aria-label="Open all account sections" title="Orders, portals, payments, security and more"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
       </div>
 
       <div class="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-gray-800/60 pt-3 text-xs">
@@ -5062,7 +5063,15 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         <button onclick="openWithdrawModal()" class="btn-sm-outline">Withdraw</button>
         <button onclick="showPanel('finance')" class="btn-sm-outline">💰 Finance</button>
       </div>
-      <button onclick="openMyPosts()" class="btn-sm-outline w-full py-2.5 text-xs font-black">📝 My posts: edit, renew or delete</button>
+      <div id="acc-posts" class="border-t border-gray-800/60 pt-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between"><h3 class="text-sm font-black text-white">My posts</h3><span class="text-[10px] text-gray-500">Tap a post to open it. Use ⋯ to edit.</span></div>
+        <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-gray-800/60" role="tablist">
+          <button type="button" id="mp-tab-update" onclick="setMyPostsTab('update')" class="mp-tab mp-tab-on" role="tab">Update</button>
+          <button type="button" id="mp-tab-listing" onclick="setMyPostsTab('listing')" class="mp-tab" role="tab">Listing</button>
+        </div>
+        <div id="acc-posts-list" class="flex flex-col gap-2"></div>
+      </div>
+      <button onclick="openGroupOrderModal()" class="btn-sm-outline w-full py-2.5 text-xs font-black mt-2">👥 Group order: share one delivery</button>
     </div>
 
     <div data-acc="🍳|Kitchen Portal" style="order:3" id="acc-vendor-portal" class="hidden bg-gray-900 border border-gray-800 rounded-2xl p-4 flex flex-col gap-2 fade-up">
@@ -5349,6 +5358,8 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         <button onclick="openMyPosts()" class="btn-sm-outline text-[10px] py-2.5">📝 My service posts</button>
         <button onclick="navTo('chat')" class="btn-sm-outline text-[10px] py-2.5">💬 Customer messages</button>
       </div>
+      <div class="border-t border-gray-800 pt-2 mt-1"><h3 class="text-xs font-black text-purple-300">Job requests</h3><p class="text-[10px] text-gray-500">People who hired you. Their money is held safely until the job is done.</p></div>
+      <div id="artisan-orders-list" class="flex flex-col gap-3"></div>
     </div>
 
     <!-- Vendor Analytics (shown only for vendors) -->
@@ -6849,7 +6860,7 @@ function showPanel(name){
   if(target) target.classList.add('active');
   // Post-show hooks
   if(name === 'home')    try{ renderFeed(); }catch(e){}
-  if(name === 'account') try{ syncAccountDisplay(); }catch(e){}
+  if(name === 'account') try{ syncAccountDisplay(); renderMyPosts(); }catch(e){}
   if(name === 'chat')    try{ renderInbox(); }catch(e){}
   if(name === 'saved')   try{ renderSavedItems ? renderSavedItems() : renderSaved && renderSaved(); }catch(e){}
   if(name === 'finance') try{ syncAccountDisplay(); }catch(e){}
@@ -7363,18 +7374,24 @@ function relistPost(postId){
 // ===== MY POSTS =====
 function openMyPosts(){
   if(!state.session){ showPopupNotif('🔐','Sign In Required','Please sign in to see your posts.'); navTo('auth'); return; }
-  showPanel('myposts'); renderMyPosts();
+  showPanel('account'); renderMyPosts();
+  setTimeout(()=>{ const b = el('acc-posts'); if(b) b.scrollIntoView({behavior:'smooth', block:'start'}); }, 80);
 }
+let _mpTab = 'update';
+function setMyPostsTab(t){ _mpTab = t; renderMyPosts(); }
 function _mpLeft(ts){
   const ms = ts - Date.now(); if(ms <= 0) return '';
   const h = Math.floor(ms/3600000), m = Math.floor(ms%3600000/60000), d = Math.floor(h/24);
   return d >= 1 ? d + ' day' + (d>1?'s':'') : (h > 0 ? h + 'h ' + m + 'm' : m + ' min');
 }
 function renderMyPosts(){
-  const box = el('myposts-list'); if(!box || !state.session) return;
-  const mine = (state.posts||[]).filter(p => p.authorId === state.session.id && !p.ghost).sort((a,b) => (b.ts||0) - (a.ts||0));
+  const box = el('acc-posts-list'); if(!box || !state.session) return;
+  const isListing = p => p.isFood || p.isBooking || !!p.bizType;
+  const all = (state.posts||[]).filter(p => p.authorId === state.session.id && !p.ghost).sort((a,b) => (b.ts||0) - (a.ts||0));
+  const mine = all.filter(p => _mpTab === 'listing' ? isListing(p) : !isListing(p));
+  ['update','listing'].forEach(t => { const b = el('mp-tab-'+t); if(b){ b.classList.toggle('mp-tab-on', t === _mpTab); b.textContent = (t === 'update' ? 'Update' : 'Listing') + ' (' + all.filter(p => t === 'listing' ? isListing(p) : !isListing(p)).length + ')'; } });
   if(!mine.length){
-    box.innerHTML = '<div class="text-center py-10 text-xs text-gray-500 bg-gray-900 border border-gray-800 rounded-2xl">You have no posts yet.<br><button onclick="navTo(\'post\')" class="btn-sm-primary mt-3">Make a post</button></div>';
+    box.innerHTML = '<div class="text-center py-6 text-xs text-gray-500 bg-gray-900 border border-gray-800 rounded-2xl">No ' + (_mpTab === 'listing' ? 'listings' : 'updates') + ' yet.<br><button onclick="navTo(\'post\')" class="btn-sm-primary mt-3">Make a post</button></div>';
     return;
   }
   const now = Date.now();
@@ -7390,22 +7407,14 @@ function renderMyPosts(){
     else { const left = _mpLeft(p.deleteAt || 0); status = 'Live' + (left ? '. Removed in ' + left : ''); tone = 'text-emerald-400'; }
     const img = p.image ? `<img src="${String(p.image).replace(/"/g,'&quot;')}" class="w-full h-full object-cover" alt="">` : '<span class="text-2xl">' + (p.isFood ? '🍲' : '📝') + '</span>';
     const renewLabel = p.retention === 'open' ? '✅ Still fresh' : (closed ? '🔄 Renew' : '🔄 Renew time');
-    return `<div class="bg-gray-900 border ${closed?'border-red-900/60':'border-gray-800'} rounded-2xl p-3 flex flex-col gap-2">
-      <div class="flex gap-3">
-        <div class="w-16 h-16 rounded-xl bg-gray-800 flex items-center justify-center overflow-hidden flex-shrink-0">${img}</div>
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2"><span class="text-[9px] font-black mono uppercase text-gray-400 border border-gray-700 rounded px-1.5 py-0.5">${kind}</span><span class="text-[11px] font-black text-white">${price}</span></div>
-          <div class="text-sm font-black text-white truncate mt-0.5">${title}</div>
-          <div class="text-[10px] font-black ${tone} mt-0.5">${status}</div>
-        </div>
+    return `<div onclick="openPostDetail('${p.id}')" class="relative cursor-pointer bg-gray-900 border ${closed?'border-red-900/60':'border-gray-800'} rounded-2xl p-3 flex gap-3">
+      <div class="w-16 h-16 rounded-xl bg-gray-800 flex items-center justify-center overflow-hidden flex-shrink-0">${img}</div>
+      <div class="flex-1 min-w-0 pr-9">
+        <div class="flex items-center gap-2"><span class="text-[9px] font-black mono uppercase text-gray-400 border border-gray-700 rounded px-1.5 py-0.5">${kind}</span><span class="text-[11px] font-black text-white">${price}</span></div>
+        <div class="text-sm font-black text-white truncate mt-0.5">${title}</div>
+        <div class="text-[10px] font-black ${tone} mt-0.5">${status}</div>
       </div>
-      <div class="grid ${(p.isFood?1:0)+(closed?0:1)+3 === 5 ? 'grid-cols-5' : ((p.isFood?1:0)+(closed?0:1)+3 === 4 ? 'grid-cols-4' : 'grid-cols-3')} gap-2">
-        <button onclick="openPostDetail('${p.id}')" class="btn-sm-outline text-[10px]">View</button>
-        <button onclick="openEditPost('${p.id}')" class="btn-sm-outline text-[10px]">✏️ Edit</button>
-        ${closed ? '' : `<button onclick="openBoostModal('${p.id}')" class="btn-sm-outline text-[10px] text-purple-300 border-purple-900">🚀 Boost</button>`}
-        ${p.isFood ? `<button onclick="relistPost('${p.id}')" class="btn-sm-outline text-[10px] text-amber-300 border-amber-800">${renewLabel}</button>` : ''}
-        <button onclick="deletePost('${p.id}')" class="btn-sm-outline text-[10px] text-red-400 border-red-900">🗑️ Delete</button>
-      </div>
+      <button onclick="event.stopPropagation(); openPostOptions('${p.id}')" class="post-menu-btn absolute top-1.5 right-1.5" aria-label="Post options">⋯</button>
     </div>`;
   }).join('');
 }
@@ -7437,6 +7446,9 @@ function openPostOptions(postId){
   const isMine = state.session && state.session.id === post.authorId;
   if(!isMine) return;
   closePostMenu();
+  const closed = !!post.expired || (post.isFood && post.retention !== 'open' && post.expiresAt && post.expiresAt < Date.now());
+  const renew = post.isFood ? `<button class="post-menu-item" onclick="closePostMenu(); relistPost('${postId}')">${post.retention === 'open' ? '✅ Still fresh' : (closed ? '🔄 Renew' : '🔄 Renew time')}</button>` : '';
+  const boost = closed ? '' : `<button class="post-menu-item" onclick="closePostMenu(); openBoostModal('${postId}')">🚀 Boost this post</button>`;
   const wrap = document.createElement('div');
   wrap.id = 'post-menu';
   wrap.className = 'modal-overlay';
@@ -7444,7 +7456,9 @@ function openPostOptions(postId){
   wrap.onclick = e => { if(e.target === wrap) closePostMenu(); };
   wrap.innerHTML = `
     <div class="modal-sheet flex flex-col gap-1" style="padding:12px">
+      <button class="post-menu-item" onclick="closePostMenu(); openPostDetail('${postId}')">👁️ View post</button>
       <button class="post-menu-item" onclick="closePostMenu(); openEditPost('${postId}')">✏️ Edit post</button>
+      ${boost}${renew}
       <button class="post-menu-item danger" onclick="closePostMenu(); deletePost('${postId}')">🗑️ Delete post</button>
       <button class="post-menu-item" onclick="closePostMenu()" style="justify-content:center;color:#9ca3af">Cancel</button>
     </div>`;
@@ -8174,7 +8188,7 @@ function buildListingCard(post){
 }
 
 function renderFeed(){
-  try{ if(el('myposts-panel') && el('myposts-panel').classList.contains('active')) renderMyPosts(); }catch(e){}
+  try{ if(el('account-panel') && el('account-panel').classList.contains('active')) renderMyPosts(); }catch(e){}
   // Mark suspended vendors
   state.posts.forEach(p => {
     try{ if(isVendorSuspended(p.authorId)) p.vendorSuspended = true; }catch(e){}
@@ -8383,6 +8397,7 @@ function placeOrder(postId){
 
   _activeOrderPostId = postId;
   _activeOrderQty = 1;
+  emHireMode(false);
 
   const finalPrice = post.flashSale ? post.flashPrice : post.price;
   const vendor = state.users.find(u => u.id === post.authorId);
@@ -8417,6 +8432,40 @@ function placeOrder(postId){
   el('order-checkout-modal').classList.remove('hidden');
 }
 
+// ---- Hire an artisan: same escrow checkout, worded for a job ----
+function emHireMode(on){
+  const m = el('order-checkout-modal'); if(!m) return;
+  const h = m.querySelector('h3'); if(h) h.textContent = on ? '🔧 Hire & pay with escrow' : '🛒 Place Order';
+  m.querySelectorAll('label.label-sm').forEach(l => {
+    const t = l.textContent;
+    if(/Delivery Address|Where is the job/.test(t)) l.textContent = on ? 'Where is the job?*' : 'Delivery Address*';
+    if(/Note to Store|Describe the job/.test(t)) l.textContent = on ? 'Describe the job*' : 'Note to Store (optional)';
+  });
+  const q = el('order-qty-display'); const qrow = q && q.closest('.flex.items-center.justify-between'); if(qrow) qrow.style.display = on ? 'none' : '';
+  const nt = el('order-note'); if(nt) nt.placeholder = on ? 'What needs to be done, and when?' : 'e.g. Extra spicy, no onions...';
+  window._hireMode = !!on;
+}
+function hireArtisan(postId){
+  if(!state.session){ showPopupNotif('🔐','Sign In Required','Please sign in to hire.'); return; }
+  const post = state.posts.find(p => p.id === postId);
+  if(!post || !(Number(post.bizPrice) > 0)) return;
+  if(post.authorId === state.session.id){ showPopupNotif('⚠️','Not allowed','You cannot hire yourself.'); return; }
+  _activeOrderPostId = postId; _activeOrderQty = 1;
+  el('order-vendor-line').textContent = `From: ${post.authorName}`;
+  el('order-food-name').textContent = plainText(post.bizServiceName || 'Service');
+  el('order-food-extras').textContent = post.bizAvail ? plainText(post.bizAvail) : '';
+  el('order-food-avail').textContent = 'Your money is held until the job is done';
+  el('order-unit-price').textContent = `₦${fmt(post.bizPrice)}`;
+  el('order-saved-location').textContent = `${state.session.town||''}, ${state.session.lga||''}`;
+  el('order-address').value = ''; try{ emRenderAddressChips(); }catch(e){}
+  el('order-note').value = ''; el('order-qty-display').textContent = '1'; el('order-escrow-toggle').checked = true;
+  const imgEl = el('order-food-img'); if(post.image){ imgEl.innerHTML = `<img src="${post.image}" class="w-full h-full object-cover">`; } else { imgEl.textContent = '🔧'; }
+  el('order-orig-price').classList.add('hidden');
+  emHireMode(true);
+  updateOrderTotal();
+  el('order-checkout-modal').classList.remove('hidden');
+}
+
 function changeQty(delta){
   const post = state.posts.find(p => p.id === _activeOrderPostId);
   if(!post) return;
@@ -8437,8 +8486,8 @@ window.postDeliveryFee=postDeliveryFee;
 function updateOrderTotal(){
   const post = state.posts.find(p => p.id === _activeOrderPostId);
   if(!post || !state.session) return;
-  const unitPrice = post.flashSale ? post.flashPrice : post.price;
-  const delivery = postDeliveryFee(post);
+  const unitPrice = post.isFood ? (post.flashSale ? post.flashPrice : post.price) : (Number(post.bizPrice) || post.price || 0);
+  const delivery = post.isFood ? postDeliveryFee(post) : 0;
   const total = (unitPrice * _activeOrderQty) + delivery;
   const _df=el('ot-delivery'); if(_df) _df.textContent = delivery>0 ? '₦'+fmt(delivery) : 'Free';
   const balanceAfter = (state.session.balance || 0) - total;
@@ -10093,10 +10142,14 @@ function renderMapView(){
 }
 
 function renderVendorPortalOrders(){
-  const w = el('vendor-orders-list');
+  _renderPortalOrders('vendor-orders-list', false);
+  _renderPortalOrders('artisan-orders-list', true);
+}
+function _renderPortalOrders(targetId, service){
+  const w = el(targetId);
   if(!w || !state.session) return;
 
-  const myPosts = state.posts.filter(p => p.authorId === state.session.id);
+  const myPosts = state.posts.filter(p => p.authorId === state.session.id && (service ? (!p.isFood && !!p.bizType) : !(!p.isFood && p.bizType)));
   let allOrders = [];
   myPosts.forEach(p => {
     if(p.orders) p.orders.forEach(o => allOrders.push({...o, postName: p.foodName, postImage: p.image, postId: p.id}));
@@ -10116,7 +10169,9 @@ function renderVendorPortalOrders(){
 
   const statusFlow = ['pending','accepted','preparing','ready','delivered','completed'];
   const statusLabels = {pending:'⏳ Pending',accepted:'✅ Accepted',preparing:'👨‍🍳 Preparing',ready:'📦 Ready',delivered:'🏍️ Delivered',completed:'🎉 Completed'};
-  const nextAction = {pending:'Accept Order',accepted:'Start Preparing',preparing:'Mark Ready',ready:'Out for Delivery',delivered:'Confirm Delivered'};
+  const nextAction = service
+    ? {pending:'Accept job',accepted:'Start job',preparing:'Job finished',ready:'Ask customer for code',delivered:'Confirm done'}
+    : {pending:'Accept Order',accepted:'Start Preparing',preparing:'Mark Ready',ready:'Out for Delivery',delivered:'Confirm Delivered'};
 
   w.innerHTML = `<div class="text-[10px] text-gray-400 uppercase font-black tracking-wider mb-1">${allOrders.length} Order${allOrders.length!==1?'s':''}</div>`;
 
@@ -10167,7 +10222,7 @@ function renderVendorPortalOrders(){
         ${o.acceptBy && o.status==='pending' ? `<div class="w-full text-[10px] font-black text-amber-400">Accept or decline within <span class="mono" data-accept-by="${o.acceptBy}">--:--</span>, or the customer is refunded.</div>` : ''}
         ${o.deliverBy && ['accepted','preparing','ready'].includes(o.status) ? `<div class="w-full text-[10px] font-black text-gray-400">Deliver by ${new Date(o.deliverBy).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</div>` : ''}
         ${canAdvance ? `<button onclick="advanceOrderStatus('${o.postId}','${o.id}')" class="btn-primary flex-1 py-2 text-[10px]">${nextAction[o.status||'pending']}</button>` : ''}
-        ${o.prepStatus==='on_the_way' && !o.hasRider && o.serverStatus==='held' ? `<button onclick="openHandover('${o.id}')" class="btn-primary flex-1 py-2 text-[10px]">Enter delivery code</button>` : ''}
+        ${o.prepStatus==='on_the_way' && !o.hasRider && o.serverStatus==='held' ? `<button onclick="openHandover('${o.id}')" class="btn-primary flex-1 py-2 text-[10px]">${service ? 'Enter completion code' : 'Enter delivery code'}</button>` : ''}
         ${o.acceptBy && o.status==='pending' ? `<button onclick="declineOrderAsSeller('${o.id}')" class="btn-sm-outline flex-1 py-2 text-[10px] text-red-400">Decline</button>` : ''}
         ${['accepted','preparing','ready'].includes(o.status) && o.serverStatus==='held' && !o.hasRider && typeof cancelOrderAsSeller==='function' ? `<button onclick="cancelOrderAsSeller('${o.id}')" class="btn-sm-outline flex-1 py-2 text-[10px] text-red-400">Cancel and refund</button>` : ''}
         <button onclick="msgVendor('${o.buyerId}','${o.buyerName}')" class="btn-sm-outline flex-1 py-2 text-[10px]">💬 Message</button>
@@ -11746,6 +11801,12 @@ function openPostDetail(postId){
     el('pd-order-avail').textContent = post.qty > 0 ? `${post.qty} portions left` : '';
     el('pd-order-btn').textContent   = post.isBooking ? 'Book' : 'Order Now';
     el('pd-order-btn').onclick       = () => { closePostDetail(); placeOrder(postId); };
+  } else if(!isFood && !isMine && !expired && ['artisan','freelancer'].includes(post.bizType) && Number(post.bizPrice) > 0){
+    showRow(true);
+    el('pd-order-price').textContent = `₦${fmt(post.bizPrice)}`;
+    el('pd-order-avail').textContent = post.authorBusy ? 'Busy right now. You can still book.' : (post.bizAvail ? plainText(post.bizAvail) : 'Pay safely with escrow');
+    el('pd-order-btn').textContent   = 'Hire';
+    el('pd-order-btn').onclick       = () => { closePostDetail(); hireArtisan(postId); };
   } else if(isMine){
     showRow(true);
     el('pd-order-price').textContent = '';
@@ -13663,7 +13724,7 @@ function renderBuyerOrders(){
         </div>
       </div>
       ${o.acceptBy && o.status==='pending' ? `<div class="text-[10px] font-black text-amber-400">Waiting for the Partner to accept: <span class="mono" data-accept-by="${o.acceptBy}">--:--</span>. If they do not accept, you are refunded automatically.</div>` : ''}
-      ${o.deliveryCode && o.serverStatus==='held' ? `<div class="bg-indigo-950/40 border border-indigo-900/50 rounded-xl p-2.5 flex items-center justify-between gap-2"><div><div class="text-[9px] text-indigo-300 font-black">Your delivery code</div><div class="text-[9px] text-gray-400 leading-snug">Give it only when you have your order. It releases the payment right away.</div></div><div class="text-lg font-black text-white mono tracking-widest">${o.deliveryCode}</div></div>` : ''}
+      ${o.deliveryCode && o.serverStatus==='held' ? `<div class="bg-indigo-950/40 border border-indigo-900/50 rounded-xl p-2.5 flex items-center justify-between gap-2"><div><div class="text-[9px] text-indigo-300 font-black">${o.isService ? 'Your completion code' : 'Your delivery code'}</div><div class="text-[9px] text-gray-400 leading-snug">${o.isService ? 'Give it only when the job is done to your satisfaction. It releases the payment right away.' : 'Give it only when you have your order. It releases the payment right away.'}</div></div><div class="text-lg font-black text-white mono tracking-widest">${o.deliveryCode}</div></div>` : ''}
       ${o.autoReleaseAt && o.status==='delivered' ? `<div class="text-[10px] font-black text-emerald-400">Payment releases to the Partner in <span class="mono" data-release-at="${o.autoReleaseAt}">--:--:--</span>. Confirm now, or open a dispute if something is wrong.</div>` : ''}
       ${isActive ? `<div class="h-1 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-sky-500 to-emerald-500 rounded-full transition-all duration-700" style="width:${{'pending':10,'accepted':30,'picked_up':60,'on_the_way':85,'delivered':100}[o.status]||10}%"></div></div>` : ''}`;
     w.appendChild(div);
@@ -15636,6 +15697,10 @@ function applyBalanceVisibility(){
 
 
 <!-- FULL-SCREEN ACCOUNT PAGE (each Account section opens here) -->
+<div id="acc-menu" role="dialog" aria-modal="true" aria-label="Account sections">
+  <div class="acc-menu-top"><div><div class="text-base font-black">Account menu</div><div class="text-[11px] opacity-60">Orders, portals, payments, security and more</div></div><button type="button" onclick="closeAccMenu()" class="acc-menu-x" aria-label="Close">✕</button></div>
+  <div id="acc-menu-grid"></div>
+</div>
 <div id="acc-page" role="dialog" aria-modal="true" aria-labelledby="acc-page-title">
   <div class="acc-page-bar">
     <button type="button" class="acc-page-back" onclick="closeAccPage()" aria-label="Back to Account">‹ Back</button>
@@ -18977,13 +19042,15 @@ function verifyPinPress(digit){
 <div id="group-order-modal" class="modal-overlay hidden" onclick="if(event.target===this)this.classList.add('hidden')">
   <div class="modal-sheet flex flex-col gap-4">
     <div class="flex justify-between items-center">
-      <div><h3 class="text-base font-black text-white">👥 Group Order</h3><p class="text-[10px] text-gray-400">Create a group and share the link</p></div>
+      <div><h3 class="text-base font-black text-white">👥 Group Order</h3><p class="text-[10px] text-gray-400">Friends order the same item to one address. Only you pay the delivery fee. Each person pays for their own order.</p></div>
       <button onclick="document.getElementById('group-order-modal').classList.add('hidden')" class="text-gray-400 text-lg font-black">✕</button>
     </div>
     <div class="flex flex-col gap-1"><label class="label-sm">Group Name</label><input type="text" id="group-order-name" placeholder="Office Lunch Group" class="inp"></div>
     <div class="flex flex-col gap-1"><label class="label-sm">Store / Food Post</label><select id="group-order-post" class="inp text-xs"></select></div>
+    <div class="flex flex-col gap-1"><label class="label-sm">Delivery address for the whole group*</label><input type="text" id="group-order-address" placeholder="Where should it be delivered?" class="inp"></div>
     <div id="group-order-members" class="flex flex-col gap-1.5 max-h-32 overflow-y-auto"></div>
-    <button onclick="createGroupOrder()" class="btn-primary py-3">👥 Create Group & Copy Link</button>
+    <button id="group-create-btn" onclick="createGroupOrder()" class="btn-primary py-3">👥 Create group and copy link</button>
+    <button id="group-close-btn" onclick="emCloseGroup()" class="btn-sm-outline py-2.5 text-xs hidden">Close this group</button>
   </div>
 </div>
 
@@ -19215,6 +19282,22 @@ input.sr-only.peer:checked+div::after{transform:translateX(16px)!important}
 .acc-head .acc-chev{margin-left:auto;color:#9ca3af;font-size:22px;line-height:1}
 
 [data-acc]:not(.acc-open)>.acc-body{display:none}
+.acc-grid-btn{flex:0 0 auto;width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#10b981;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.35)}
+#acc-menu{position:fixed;inset:0;z-index:180;background:#030712;color:#f3f4f6;overflow-y:auto;padding:14px 14px 90px;display:none}
+#acc-menu.open{display:block}
+body.light #acc-menu{background:#f8fafc;color:#0f172a}
+.acc-menu-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.acc-menu-x{width:40px;height:40px;border-radius:12px;font-weight:900;font-size:16px;background:rgba(148,163,184,.15)}
+#acc-menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#acc-menu-grid>[data-acc]{padding:0!important;min-height:96px}
+#acc-menu-grid>[data-acc].hidden{display:none}
+#acc-menu-grid>[data-acc] .acc-head{flex-direction:column;justify-content:center;gap:6px;min-height:96px;padding:12px 8px;text-align:center;font-size:12px}
+#acc-menu-grid>[data-acc] .acc-head .text-lg{font-size:26px}
+#acc-menu-grid>[data-acc] .acc-head .acc-chev{display:none}
+.mp-tab{padding:8px;border-radius:10px;font-size:12px;font-weight:900;color:#9ca3af}
+.mp-tab-on{background:#10b981;color:#052e22}
+/* The logo bar and the home search/filters belong to Home only */
+body:has(#home-panel:not(.active)) #app-header{display:none}
 </style>
 <script>
 (function(){
@@ -19258,6 +19341,25 @@ input.sr-only.peer:checked+div::after{transform:translateX(16px)!important}
   window.addEventListener('popstate',function(){ if(current) window.closeAccPage(true); });
   document.addEventListener('keydown',function(e){ if(e.key==='Escape' && current) window.closeAccPage(); });
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',build); else build();
+})();
+</script>
+<script>
+(function(){
+  var moved=false;
+  function fill(){
+    if(moved) return; var g=document.getElementById('acc-menu-grid'); if(!g) return;
+    var cards=document.querySelectorAll('#account-signed-in-view [data-acc]');
+    if(!cards.length) return; moved=true;
+    cards.forEach(function(c){ g.appendChild(c); });
+    g.addEventListener('click',function(e){ if(e.target.closest('.acc-head') && /Safety/.test((e.target.closest('[data-acc]')||{}).dataset.acc||'')) closeAccMenu(); });
+  }
+  window.openAccMenu=function(){ fill(); var m=document.getElementById('acc-menu'); m.classList.add('open'); m.scrollTop=0; document.body.style.overflow='hidden'; try{ history.pushState({accMenu:1},''); }catch(e){} };
+  window.closeAccMenu=function(fromPop){ var m=document.getElementById('acc-menu'); if(!m||!m.classList.contains('open')) return; m.classList.remove('open'); document.body.style.overflow=''; if(fromPop!==true){ try{ if(history.state&&history.state.accMenu) history.back(); }catch(e){} } };
+  window.addEventListener('popstate',function(){ var pg=document.getElementById('acc-page'); if(!(pg&&pg.classList.contains('open'))) closeAccMenu(true); });
+  window.addEventListener('load',function(){ setTimeout(function(){
+    fill();
+    ['showPanel','navTo'].forEach(function(n){ var f=window[n]; if(typeof f!=='function') return; window[n]=function(){ var m=document.getElementById('acc-menu'); if(m&&m.classList.contains('open')){ m.classList.remove('open'); document.body.style.overflow=''; } return f.apply(this,arguments); }; });
+  },1800); });
 })();
 </script>
 <script>
@@ -19754,12 +19856,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261204a"></script>
-<script src="backend.js?v=20261204a"></script>
-<script src="posts-live.js?v=20261204b"></script>
-<script src="orders-live.js?v=20261204b"></script>
-<script src="programs-live.js?v=20261204a"></script>
-<script src="partners-live.js?v=20261204a"></script>
-<script src="notifications-live.js?v=20261204a"></script>
-<script src="extras-live.js?v=20261204b"></script>
-<script src="support.js?v=20261204a"></script>
+<script src="rules.js?v=20261204c"></script>
+<script src="backend.js?v=20261204c"></script>
+<script src="posts-live.js?v=20261204c"></script>
+<script src="orders-live.js?v=20261204c"></script>
+<script src="programs-live.js?v=20261204c"></script>
+<script src="partners-live.js?v=20261204c"></script>
+<script src="notifications-live.js?v=20261204c"></script>
+<script src="extras-live.js?v=20261204c"></script>
+<script src="support.js?v=20261204c"></script>
