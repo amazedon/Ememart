@@ -79,6 +79,7 @@
     p.comments = (comments || []).map(function (c) {
       return { author: esc(names[c.user_id] || 'User'), text: esc(c.body), ts: new Date(c.created_at).getTime() };
     });
+    if (prof && prof.available === false) p.authorBusy = true;
     // a flash sale counts only when the seller typed a flash price that is really lower: nothing is discounted automatically
     if (p.flashSale && !(Number(p.flashPrice) > 0 && Number(p.flashPrice) < Number(p.price))) { p.flashSale = false; p.flashPrice = 0; }
     p.reactions = p.reactions || {};
@@ -100,6 +101,13 @@
       var r = await sb.from('posts').select('*').order('created_at', { ascending: false }).limit(300);
       if (r.error) throw r.error;
       var rows = r.data || [];
+      // always include your own posts too, even on a busy feed, so "My posts" is complete
+      var mu = me();
+      if (mu) {
+        var mine = await sb.from('posts').select('*').eq('author_id', mu.id).order('created_at', { ascending: false }).limit(100);
+        (mine.data || []).forEach(function (m) { if (!rows.some(function (x) { return x.id === m.id; })) rows.push(m); });
+        rows.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+      }
       var ids = rows.map(function (x) { return x.id; });
       var authors = Array.from(new Set(rows.map(function (x) { return x.author_id; })));
       var profs = {}, likes = {}, cmts = {}, names = {};
@@ -127,6 +135,7 @@
           u.full_name = p.full_name; u.name = p.full_name; u.role = p.role === 'user' ? 'buyer' : p.role;
           u.joinedTs = p.created_at ? new Date(p.created_at).getTime() : 0;
           u.verified = !!p.verified; u.businessName = p.business || u.businessName || '';
+          if (window.EMEMART_BACKEND && EMEMART_BACKEND.setAvatarMap && p.avatar_url) EMEMART_BACKEND.setAvatarMap(id, p.avatar_url);
         });
       } catch (e) {}
       state.posts = rows.map(function (row) { return toPost(row, profs[row.author_id], likes[row.id], cmts[row.id], names); });
@@ -196,6 +205,19 @@
     var d = await sb.from('posts').delete().eq('id', postId);
     if (d.error) { toast('❌', 'Not deleted', d.error.message); return; }
     toast('🗑️', 'Deleted', 'Post has been removed.');
+    loadPosts();
+  };
+
+  // ---- renew: a new open window, saved on the server ----------------------------------------------
+  window.relistPost = async function (postId) {
+    var u = me(); if (!u) { toast('🔐', 'Sign In', 'Please sign in first.'); return; }
+    var post = state.posts.find(function (x) { return x.id === postId; });
+    if (!post || post.authorId !== u.id) { toast('❌', 'Not allowed', 'You can only renew your own posts.'); return; }
+    var msg = post.retention === 'open' ? 'Is this food still fresh and safe to eat?' : 'Renew this post? Only do it if the food is freshly made and safe to eat.';
+    if (!(await uiConfirm(msg))) return;
+    var r = await sb.rpc('renew_post', { p_id: postId });
+    if (r.error) { toast('❌', 'Not renewed', /rate limit/i.test(r.error.message) ? 'You renewed too many posts today. Try again tomorrow.' : r.error.message); return; }
+    toast('🔄', 'Renewed', 'Your post is open for orders again.');
     loadPosts();
   };
 
