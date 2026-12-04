@@ -8,6 +8,7 @@
   // These are the defaults. The real values are set in the admin dashboard (Live chat tab, Contact details).
   var C = { email: 'help@ememart.com', whatsapp: '', reply_note: 'We reply within minutes.' };
 
+  window.EMEMART_SUPPORT = C;
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function toast(i, t, m) { try { showPopupNotif(i, t, m); } catch (e) {} }
@@ -18,10 +19,10 @@
   // ---- live numbers from the app settings (fees, limits, prices) --------------------------------
   var S = {
     support_contact: C,
-    escrow: { fee_buyer: 4500, fee_seller: 9000, auto_release_hours: 24, auto_release_hours_food: 24, accept_minutes: 30, deliver_hours_food: 3, dispute_reply_hours: 24, first_order_discount: 50000 },
+    escrow: { fee_buyer: 4500, fee_seller: 9000, auto_release_hours: 24, auto_release_hours_food: 24, accept_minutes: 30, deliver_hours_food: 3, dispute_reply_hours: 24, first_order_discount: 0 },
     wallet_limits: {
-      unverified: { max_balance: 10000000, daily_funding: 5000000, daily_withdrawal: 2000000 },
-      verified: { max_balance: 100000000, daily_funding: 50000000, daily_withdrawal: 30000000 }
+      unverified: { max_balance: 10000000, daily_funding: 5000000, daily_withdrawal: 1000000 },
+      verified: { max_balance: 100000000, daily_funding: 50000000, daily_withdrawal: 1000000 }
     },
     boost_prices: { '6': 50000, '12': 90000, '24': 150000, '72': 350000 },
     vendor_tiers: { free: 0, pro: 500000, premium: 1500000 }
@@ -54,7 +55,7 @@
         ['How does escrow work?', 'When you pay, Ememart holds your money safely. The Partner is paid only after you confirm the order. Escrow is always on for every order, so Partners cannot turn it off.'],
         ['When is the money released to the Partner?', 'When you tap Confirm. If the Partner marks the order as delivered and you do nothing, the money is released automatically after ' + e.auto_release_hours + ' hours. We remind you shortly before that. If there is a problem, open a dispute before then.'],
         ['What fees do I pay?', 'Customers pay ' + naira(e.fee_buyer) + ' per escrow order. Partners pay ' + naira(e.fee_seller) + ' per order. Every plan pays the escrow fee. The delivery fee is set by the Partner and shown on the post.'],
-        ['Is there a discount on my first order?', 'Yes. Your first order gets ' + naira(e.first_order_discount) + ' off.'],
+        ['Is there a discount on my first order?', (e.first_order_discount > 0 ? 'Yes. Your first order gets ' + naira(e.first_order_discount) + ' off.' : 'There is no first-order discount right now. Offers appear in the app when they are running.')],
         ['How do I add money to my wallet?', 'Go to Account, then Wallet, and tap Fund wallet. You pay securely through Squad and the money appears in your wallet when the payment is confirmed.']
       ] },
       { cat: 'Orders and food', items: [
@@ -62,7 +63,7 @@
         ['How do I track my order?', 'Open the order in Account, then My Orders. You see each step as the Partner updates it: accepted, preparing, ready and on the way.'],
         ['Who sets the delivery fee?', 'The Partner sets it on each post. Pickup-only posts have no delivery fee.'],
         ['My order never arrived. What do I do?', 'First check the order status in My Orders. If the Partner has not accepted within ' + e.accept_minutes + ' minutes, you are refunded automatically. Once accepted, an order that is late shows a notice, and you can message the Partner or open a dispute from Safety, then Escrow Disputes. Your money stays in escrow until the dispute is decided.'],
-        ['Can I cancel an order?', 'A Partner must accept your order within ' + e.accept_minutes + ' minutes. If they decline, or do not respond in time, your full payment returns to your wallet automatically. After a Partner accepts, only the Partner can cancel. If you want out of an order, message the Partner or open a dispute.']
+        ['Can I cancel an order?', 'You can cancel any time until the Partner accepts, and you get everything back, including the escrow fee. If the Partner declines, or does not accept within ' + e.accept_minutes + ' minutes, you are refunded automatically too. After a Partner accepts, only the Partner can cancel. If you want out of an order, message the Partner or open a dispute.']
       ] },
       { cat: 'Refunds and disputes', items: [
         ['How do I open a dispute?', 'Go to Safety, then Escrow Disputes, then open a new dispute. Choose the order, give the reason and add photos as evidence.'],
@@ -71,14 +72,14 @@
         ['Where does my refund go?', 'Approved refunds go back to your Ememart wallet. You can use the money on your next order or withdraw it to your bank.']
       ] },
       { cat: 'Wallet and withdrawals', items: [
-        ['How do I withdraw money?', 'Go to Account, then Wallet, then Withdraw. Choose your bank, enter your account number and the amount, then confirm with your transaction PIN. Your withdrawal history shows every request.'],
+        ['How do I withdraw money?', 'Go to Account, then Wallet, then Withdraw. Choose your bank, enter your account number and the amount, then confirm with your transaction PIN. The minimum is ₦1,000. Charges (the bank transfer fee plus any service fee) are added on top of the amount, so your wallet pays the amount plus charges. Your withdrawal history shows every request.'],
         ['What are the wallet limits?', 'Unverified accounts can hold up to ' + naira(wl.unverified.max_balance) + ', add up to ' + naira(wl.unverified.daily_funding) + ' a day and withdraw up to ' + naira(wl.unverified.daily_withdrawal) + ' a day. Verified accounts can hold up to ' + naira(wl.verified.max_balance) + ', add up to ' + naira(wl.verified.daily_funding) + ' a day and withdraw up to ' + naira(wl.verified.daily_withdrawal) + ' a day.'],
         ['I forgot my transaction PIN or it is locked.', 'After 5 wrong PIN attempts the PIN locks for 15 minutes. Wait, then try again. If you still cannot get in, start a live chat with support.'],
         ['Is wallet funding and withdrawal available outside Nigeria?', 'No. Funding and withdrawals work in Nigeria only. The app can be downloaded anywhere.']
       ] },
       { cat: 'Verification and the blue tick', items: [
         ['How do I get verified?', 'Go to Account, then Get Verified. Individuals send their NIN. Registered businesses send their CAC certificate. Our team checks each request by hand.'],
-        ['What do I get when I am verified?', 'A blue tick on your profile and posts, and higher wallet limits. Verified Stores can also choose to leave a food post open instead of removing it after 8 hours.'],
+        ['What do I get when I am verified?', 'A blue tick (Verified user, ID check) gives you higher wallet limits. A gold tick (Verified business, CAC certificate) can also leave a food post open instead of having it removed after 8 hours.'],
         ['Do I have to be verified to sell?', 'No. Anyone can sell without verification. Riders can use the app unverified too. Verification builds trust and raises your limits.']
       ] },
       { cat: 'Posting, boosts and plans', items: [
