@@ -6472,18 +6472,7 @@ function switchAccountTab(tab){
 // ============================================================
 // ADD EMERGENCY CONTACT
 // ============================================================
-function addEmergencyContact(){
-  const name  = el('emergency-contact-name')?.value.trim();
-  const phone = el('emergency-contact-phone')?.value.trim();
-  if(!name || !phone){ showPopupNotif('⚠️','Fill All Fields','Enter both name and phone number.'); return; }
-  const contacts = JSON.parse(localStorage.getItem('ememart_emergency_contacts') || '[]');
-  contacts.push({ id: 'ec_' + Date.now(), name, phone });
-  localStorage.setItem('ememart_emergency_contacts', JSON.stringify(contacts));
-  if(el('emergency-contact-name'))  el('emergency-contact-name').value  = '';
-  if(el('emergency-contact-phone')) el('emergency-contact-phone').value = '';
-  renderCustomEmergencyContacts();
-  showPopupNotif('✅','Contact Added',`${name} added as emergency contact.`);
-}
+
 
 // ============================================================
 // LOGOUT (alias for handleSignOut)
@@ -8335,7 +8324,7 @@ function openCommentsModal(id){
   const list = el('comments-list');
   list.innerHTML = '';
   if(!post.comments.length){
-    list.innerHTML = '<div class="text-center py-6 text-xs text-gray-500 italic">No commentary threads recorded yet.</div>';
+    list.innerHTML = '<div class="text-center py-6 text-xs text-gray-500 italic">No comments yet. Be the first to comment.</div>';
   } else {
     post.comments.forEach(c => {
       const div = document.createElement('div');
@@ -8364,11 +8353,7 @@ function submitComment(){
   renderFeed();
 }
 
-function sharePostWire(id){
-  const dummyUrl = `https://ememart.com/wire/post-${id}`;
-  navigator.clipboard?.writeText(dummyUrl).catch(()=>{});
-  showPopupNotif('🔗','Link Copied','Hyperlocal wire deep link reference captured to local clipboard.');
-}
+
 
 function reportPostWire(id){
   showPopupNotif('⚠️','Report Saved','Broadcast flagged. Community watch group notified for moderation check.');
@@ -11814,7 +11799,9 @@ function openPostDetail(postId){
     el('pd-order-btn').textContent   = 'Edit / Options';
     el('pd-order-btn').onclick       = () => { closePostDetail(); openPostOptions(postId); };
   } else showRow(false);
-  el('pd-msg-btn').disabled = !!isMine; el('pd-msg-btn').style.opacity = isMine ? .4 : 1;
+  // On your own post there is no one to save, message or call: hide those buttons
+  try{ const act = el('pd-msg-btn').parentElement; act.style.display = isMine ? 'none' : ''; }catch(e){}
+  el('pd-msg-btn').disabled = !!isMine;
 
   renderPostDetailExtras(post, { isFood, isRider, isArtisan, isMine, expired, soldOut, isOpen });
 
@@ -12430,22 +12417,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 // === FROM BLOCK 1 ===
-async function setTransactionPin(){
-  const pin=(el('set-pin-input')?.value||'').trim();
-  const confirm_pin=(el('set-pin-confirm')?.value||'').trim();
-  if(!pin||!/^\d{4}$/.test(pin)){ showPopupNotif('⚠️','Invalid PIN','PIN must be exactly 4 digits.'); return; }
-  if(pin !== confirm_pin){ showPopupNotif('⚠️','Mismatch','PINs do not match.'); return; }
-  const btn = document.getElementById('set-pin-btn');
-  btn.textContent = 'Setting...'; btn.disabled = true;
-  try {
-    const res = await apiPost('wallet.php','set_pin',{ pin, confirm_pin });
-    if(res.success){
-      document.getElementById('set-pin-modal').classList.add('hidden');
-      showPopupNotif('✅','PIN Set!','Transaction PIN set successfully.');
-    } else { showPopupNotif('❌','Error', res.message); }
-  } catch(e){ showPopupNotif('❌','Error','Connection failed.'); }
-  finally { btn.textContent='Set PIN'; btn.disabled=false; }
-}
+
 
 
 
@@ -12458,12 +12430,13 @@ async function setTransactionPin(){
 // ============================================================
 // SHARE POST (WhatsApp, Telegram, Copy, Native)
 // ============================================================
+function _emPostLink(id){ return location.origin + location.pathname + '?post=' + id; }
 function sharePost(postId){
   const post=state.posts.find(p=>p.id===postId); if(!post)return;
   const shareText=post.price
-    ?`🛒 ${post.foodName||post.text||'Check this out'} — ₦${fmt(post.price)} by ${post.authorName} on Ememart!\nhttps://ememart.com/post/${postId}`
-    : `📢 ${(post.text||'').slice(0,100)} — via ${post.authorName} on Ememart!\nhttps://ememart.com/post/${postId}`;
-  const shareUrl=`https://ememart.com/post/${postId}`;
+    ?`🛒 ${post.foodName||post.text||'Check this out'} — ₦${fmt(post.price)} by ${post.authorName} on Ememart!\n${_emPostLink(postId)}`
+    : `📢 ${(post.text||'').slice(0,100)} — via ${post.authorName} on Ememart!\n${_emPostLink(postId)}`;
+  const shareUrl=`${_emPostLink(postId)}`;
   const encodedText=encodeURIComponent(shareText);
   const encodedUrl=encodeURIComponent(shareUrl);
 
@@ -18620,31 +18593,7 @@ function startVoiceSearch(){
   recognition.onend=()=>{if(btn){btn.textContent='🎤';btn.classList.remove('animate-pulse');}};
 }
 
-function switchTermsTab(tab){
-  // Show/hide content panels
-  const tContent = el('terms-content');
-  const pContent = el('privacy-content');
-  if(tContent) tContent.classList.toggle('hidden', tab !== 'terms');
-  if(pContent) pContent.classList.toggle('hidden', tab !== 'privacy');
 
-  // Update tab button active styles
-  const tBtn = el('tt-terms');
-  const pBtn = el('tt-privacy');
-  if(tBtn){
-    tBtn.classList.toggle('bg-emerald-500', tab === 'terms');
-    tBtn.classList.toggle('text-gray-900',  tab === 'terms');
-    tBtn.classList.toggle('text-gray-400',  tab !== 'terms');
-  }
-  if(pBtn){
-    pBtn.classList.toggle('bg-emerald-500', tab === 'privacy');
-    pBtn.classList.toggle('text-gray-900',  tab === 'privacy');
-    pBtn.classList.toggle('text-gray-400',  tab !== 'privacy');
-  }
-
-  // Update modal title
-  const title = el('terms-modal-title');
-  if(title) title.textContent = tab === 'terms' ? '📋 Terms of Service' : '🔒 Privacy Policy';
-}
 
 function toggleBuyerOrders(){
   const list=el('buyer-orders-list');
@@ -19025,9 +18974,6 @@ function verifyPinPress(digit){
       <button id="pd-order-btn" onclick="pdDoOrder()" class="btn-primary px-6 py-2.5 text-sm font-black rounded-2xl flex-shrink-0" style="width:auto;flex:none">Order Now</button>
     </div>
     <div class="flex gap-2 items-stretch">
-      <button id="pd-save-btn" onclick="pdToggleSave()" class="pd-sb-side">
-        <svg id="pd-save-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span id="pd-save-label">Save</span>
-      </button>
       <button id="pd-msg-btn" onclick="pdSendMessage()" class="pd-sb-main">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2"/></svg>Send Message
       </button>
@@ -19243,8 +19189,6 @@ function verifyPinPress(digit){
 
 
 <!-- ── Terms/Privacy tab buttons (if not in DOM) ── -->
-<button id="terms-tab-btn"   class="hidden" onclick="switchTermsTab('terms')">Terms</button>
-<button id="privacy-tab-btn" class="hidden" onclick="switchTermsTab('privacy')">Privacy</button>
 
 <!-- ── Vendor tier icon ── -->
 <span id="vendor-tier-icon" class="hidden text-lg"></span>
@@ -19296,6 +19240,8 @@ body.light #acc-menu{background:#f8fafc;color:#0f172a}
 #acc-menu-grid>[data-acc] .acc-head .acc-chev{display:none}
 .mp-tab{padding:8px;border-radius:10px;font-size:12px;font-weight:900;color:#9ca3af}
 .mp-tab-on{background:#10b981;color:#052e22}
+/* A bottom sheet covers the tab bar, so the comment box and buttons are never hidden behind it */
+body:has(.modal-overlay:not(.hidden)) footer{display:none}
 /* The logo bar and the home search/filters belong to Home only */
 body:has(#home-panel:not(.active)) #app-header{display:none}
 </style>
@@ -19856,12 +19802,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261204c"></script>
-<script src="backend.js?v=20261204c"></script>
-<script src="posts-live.js?v=20261204c"></script>
-<script src="orders-live.js?v=20261204c"></script>
-<script src="programs-live.js?v=20261204c"></script>
-<script src="partners-live.js?v=20261204c"></script>
-<script src="notifications-live.js?v=20261204c"></script>
-<script src="extras-live.js?v=20261204c"></script>
-<script src="support.js?v=20261204c"></script>
+<script src="rules.js?v=20261204d"></script>
+<script src="backend.js?v=20261204d"></script>
+<script src="posts-live.js?v=20261204d"></script>
+<script src="orders-live.js?v=20261204d"></script>
+<script src="programs-live.js?v=20261204d"></script>
+<script src="partners-live.js?v=20261204d"></script>
+<script src="notifications-live.js?v=20261204d"></script>
+<script src="extras-live.js?v=20261204d"></script>
+<script src="support.js?v=20261204d"></script>
