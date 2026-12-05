@@ -338,7 +338,7 @@ VIEWS.users = function () {
         (banned ? '<button class="btn ok" data-s="restore" data-id="' + esc(u.id) + '">' + (hardBan ? 'Unban' : 'Unsuspend') + '</button>'
                 : '<button class="btn bad" data-s="suspend" data-id="' + esc(u.id) + '">Suspend</button><button class="btn bad" data-s="ban" data-id="' + esc(u.id) + '">Ban</button>') +
         (!u.verified ? '<button class="btn" data-vf="identity" data-id="' + esc(u.id) + '">Verify user</button>' : '') +
-        (u.verified && !u.business_verified ? '<button class="btn" data-vf="business" data-id="' + esc(u.id) + '">Verify business</button>' : '') +
+        (!u.business_verified && ['vendor','rider','artisan'].indexOf(String(u.role)) >= 0 ? '<button class="btn" data-vf="business" data-id="' + esc(u.id) + '">Give gold tick</button>' : '') +
         (money ? '<button class="btn" data-lim="1" data-id="' + esc(u.id) + '">Limits</button>' : '') +
         (money ? '<button class="btn" data-tx="1" data-id="' + esc(u.email || u.phone || u.full_name) + '">Transactions</button>' : '') +
         (u.verified ? '<button class="btn" data-rv="1" data-id="' + esc(u.id) + '">Remove blue tick</button>' : '') + (u.business_verified ? '<button class="btn" data-rv="2" data-id="' + esc(u.id) + '">Remove gold tick</button>' : '') + '<button class="btn" data-em="1" data-cur="' + esc(u.email) + '" data-id="' + esc(u.id) + '">Change email</button></div></td></tr>';
