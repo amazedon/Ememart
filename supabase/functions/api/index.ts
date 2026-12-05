@@ -793,6 +793,7 @@ me.post("/verification", async (c) => {
   }
   if (b.kind === "nin" && !/^\d{11}$/.test(b.document_number)) throw new HttpError(400, "NIN must be 11 digits");
   const isBusiness = b.kind === "cac";
+  if (isBusiness && !["vendor", "rider", "artisan"].includes(String(p.role))) throw new HttpError(400, "The gold tick is for kitchens, riders and artisans");
   if (isBusiness && !p.verified) throw new HttpError(400, "Verify your identity first (NIN, voter's card, driver's licence or passport), then you can verify your business");
   if (isBusiness && p.business_verified) throw new HttpError(409, "Your business is already verified");
   if (!isBusiness && p.verified) throw new HttpError(409, "Your identity is already verified");
@@ -2375,12 +2376,14 @@ adminRoutes.post("/admin/users/:id/verify", async (c) => {
   need(c, "verification");
   const b = await parseBody(c, z.object({ track: z.enum(["identity", "business"]), reason: z.string().trim().min(3).max(300) }));
   const id = c.req.param("id");
-  const { data: t } = await admin.from("profiles").select("id, verified, business_verified").eq("id", id).maybeSingle();
+  const { data: t } = await admin.from("profiles").select("id, role, verified, business_verified").eq("id", id).maybeSingle();
   if (!t) throw new HttpError(404, "User not found");
   const now = new Date().toISOString();
   if (b.track === "business") {
-    if (!t.verified) throw new HttpError(400, "Give them the blue Verified user tick first. A business needs a verified identity.");
-    await admin.from("profiles").update({ business_verified: true, business_verified_at: now }).eq("id", id);
+    if (!["vendor", "rider", "artisan"].includes(String(t.role))) throw new HttpError(400, "The gold tick is only for kitchens, riders and artisans");
+    // you are vouching for them, so the blue tick comes with it if they do not have it yet
+    await admin.from("profiles").update(t.verified ? { business_verified: true, business_verified_at: now }
+      : { business_verified: true, business_verified_at: now, verified: true, verified_kind: "admin", verified_at: now }).eq("id", id);
   } else {
     await admin.from("profiles").update({ verified: true, verified_kind: "admin", verified_at: now }).eq("id", id);
   }
