@@ -12258,6 +12258,7 @@ function syncAccountDisplay(){
   // Populate signed-in account fields
   if(loggedIn){
     const nameEl  = el('acc-name');     if(nameEl)  nameEl.textContent  = s.full_name || s.name || 'User';
+    if(nameEl && typeof vTicks==='function'){ const t = vTicks(!!s.verified, !!s.businessVerified, 16); if(t){ const sp = document.createElement('span'); sp.className='ml-1 align-middle'; sp.innerHTML = t; nameEl.appendChild(sp); } }
     const emailEl = el('acc-email');    if(emailEl) emailEl.textContent = s.email || '—';
     const unEl = el('acc-username'); if(unEl) unEl.textContent = s.username ? '@'+String(s.username).replace(/^@/,'') : '—';
     const bizEl = el('acc-biz'); if(bizEl){ bizEl.textContent = s.business || '—'; const bw = el('acc-biz-wrap'); if(bw) bw.classList.toggle('hidden', !s.business); }
