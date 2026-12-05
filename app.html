@@ -5471,12 +5471,12 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         </div>
         <button onclick="openKYCModal('nin')" id="kyc-btn" class="btn-sm-outline text-[9px]">Verify ID</button>
       </div>
-      <div class="flex items-center justify-between border-t border-gray-800 pt-3">
+      <div id="kyc-biz-card" class="flex items-center justify-between border-t border-gray-800 pt-3">
         <div class="flex items-center gap-2">
           <span class="text-lg">🏢</span>
           <div>
             <div class="text-sm font-black text-white">Business Verification (optional)</div>
-            <div id="kyc-biz-label" class="text-[10px] text-gray-400 font-bold">Registered with CAC? Get the gold Verified business tick.</div>
+            <div id="kyc-biz-label" class="text-[10px] text-gray-400 font-bold">Kitchens, riders and artisans: get the gold Verified business tick with your CAC documents. Gold kitchens can leave food posts open.</div>
           </div>
         </div>
         <button onclick="openKYCModal('cac')" id="kyc-biz-btn" class="btn-sm-outline text-[9px]">Verify business</button>
@@ -7388,10 +7388,11 @@ function renderMyPosts(){
     const kind = p.isFood ? 'Food' : (p.isBooking ? 'Booking' : (p.bizType ? 'Service' : 'Post'));
     const title = plainText(p.foodName || p.bizServiceName || p.text || 'Post').slice(0, 70);
     const price = p.isFood ? ('₦' + fmt(p.price||0)) : (p.bizType ? ('₦' + fmt(p.bizPrice||0)) : '');
-    const closed = !!p.expired || (p.isFood && p.retention !== 'open' && p.expiresAt && p.expiresAt < now);
+    const closed = !!p.expired || !!p.removed || (p.isFood && p.retention !== 'open' && p.expiresAt && p.expiresAt < now);
     let status, tone;
     if(p.isFood && p.retention === 'open'){ status = 'Open. Stays up until you take it down'; tone = 'text-emerald-400'; }
-    else if(p.isFood && closed){ const left = _mpLeft(p.removeAt || 0); status = 'Closed to orders' + (left ? '. Removed in ' + left : ''); tone = 'text-red-400'; }
+    else if(p.isFood && p.removed){ const left = _mpLeft(p.deleteAt || 0); status = 'Not on the feed. Renew to post it again' + (left ? '. Deleted in ' + left : ''); tone = 'text-red-400'; }
+    else if(p.isFood && closed){ const left = _mpLeft(p.removeAt || 0); status = 'Closed to orders' + (left ? '. Leaves the feed in ' + left : ''); tone = 'text-red-400'; }
     else if(p.isFood){ status = 'Open. Closes in ' + _mpLeft(p.expiresAt||0); tone = 'text-emerald-400'; }
     else { const left = _mpLeft(p.deleteAt || 0); status = 'Live' + (left ? '. Removed in ' + left : ''); tone = 'text-emerald-400'; }
     const img = p.image ? `<img src="${String(p.image).replace(/"/g,'&quot;')}" class="w-full h-full object-cover" alt="">` : '<span class="text-2xl">' + (p.isFood ? '🍲' : '📝') + '</span>';
@@ -7436,8 +7437,10 @@ function openPostOptions(postId){
   if(!isMine) return;
   closePostMenu();
   const closed = !!post.expired || (post.isFood && post.retention !== 'open' && post.expiresAt && post.expiresAt < Date.now());
-  const renew = post.isFood ? `<button class="post-menu-item" onclick="closePostMenu(); relistPost('${postId}')">${post.retention === 'open' ? '✅ Still fresh' : (closed ? '🔄 Renew' : '🔄 Renew time')}</button>` : '';
-  const boost = closed ? '' : `<button class="post-menu-item" onclick="closePostMenu(); openBoostModal('${postId}')">🚀 Boost this post</button>`;
+  const renew = post.isFood
+    ? `<button class="post-menu-item" onclick="closePostMenu(); relistPost('${postId}')">${post.retention === 'open' ? '✅ Still fresh' : (closed ? '🔄 Renew' : '🔄 Renew time')}</button>`
+    : ((post.renewCount||0) >= 1 ? `<div class="post-menu-item" style="opacity:.5">🔄 Already renewed once</div>` : `<button class="post-menu-item" onclick="closePostMenu(); relistPost('${postId}')">🔄 Renew for 30 days (once)</button>`);
+  const boost = (closed || post.removed) ? '' : `<button class="post-menu-item" onclick="closePostMenu(); openBoostModal('${postId}')">🚀 Boost this post</button>`;
   const wrap = document.createElement('div');
   wrap.id = 'post-menu';
   wrap.className = 'modal-overlay';
@@ -8194,7 +8197,7 @@ function renderFeed(){
   const search = (state.searchQuery || '').toLowerCase().trim();
 
   // Filter posts by active tab
-  let posts = state.posts.filter(p => !p.vendorSuspended && !p.ghost && !(window.EM_BLOCKED && EM_BLOCKED[p.authorId]));
+  let posts = state.posts.filter(p => !p.vendorSuspended && !p.ghost && !p.removed && !(window.EM_BLOCKED && EM_BLOCKED[p.authorId]));
 
   if(tab === 'vendor')    posts = posts.filter(p => p.isFood || p.businessCategory === 'food' || p.authorRole === 'vendor');
   else if(tab === 'rider')    posts = posts.filter(p => p.bizType === 'rider' || p.authorRole === 'rider' || p.businessCategory === 'logistics');
@@ -10462,7 +10465,7 @@ async function submitReviewReply(userId, r, text){
   }catch(e){ showPopupNotif('❌','Reply not sent',(e && e.message) || 'Please try again.'); }
 }
 function renderVendorReviews(userId){
-  const vendorPosts = state.posts.filter(p => p.authorId === userId);
+  const vendorPosts = state.posts.filter(p => p.authorId === userId && !p.removed);
   const allReviews = vendorPosts.flatMap(p =>
     (p.reviews||[]).map(r => ({ ...r, foodName: p.foodName || p.bizServiceName || 'order', postId: p.id }))
   ).concat((window.EMEMART_REMOTE_REVIEWS && window.EMEMART_REMOTE_REVIEWS[userId]) || []).sort((a, b) => b.ts - a.ts);
@@ -12259,6 +12262,7 @@ function syncAccountDisplay(){
 
   // Populate signed-in account fields
   if(loggedIn){
+    { const bc = el('kyc-biz-card'); if(bc) bc.style.display = ['vendor','rider','artisan'].includes(String(s.role)) ? '' : 'none'; }
     const nameEl  = el('acc-name');     if(nameEl)  nameEl.textContent  = s.full_name || s.name || 'User';
     if(nameEl && typeof vTicks==='function'){ const t = vTicks(!!s.verified, !!s.businessVerified, 16); if(t){ const sp = document.createElement('span'); sp.className='ml-1 align-middle'; sp.innerHTML = t; nameEl.appendChild(sp); } }
     const emailEl = el('acc-email');    if(emailEl) emailEl.textContent = s.email || '—';
@@ -19805,12 +19809,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261204d"></script>
-<script src="backend.js?v=20261204d"></script>
-<script src="posts-live.js?v=20261204d"></script>
-<script src="orders-live.js?v=20261204d"></script>
-<script src="programs-live.js?v=20261204d"></script>
-<script src="partners-live.js?v=20261204d"></script>
-<script src="notifications-live.js?v=20261204d"></script>
-<script src="extras-live.js?v=20261204d"></script>
-<script src="support.js?v=20261204d"></script>
+<script src="rules.js?v=20261205a"></script>
+<script src="backend.js?v=20261205a"></script>
+<script src="posts-live.js?v=20261205a"></script>
+<script src="orders-live.js?v=20261205a"></script>
+<script src="programs-live.js?v=20261205a"></script>
+<script src="partners-live.js?v=20261205a"></script>
+<script src="notifications-live.js?v=20261205a"></script>
+<script src="extras-live.js?v=20261205a"></script>
+<script src="support.js?v=20261205a"></script>
