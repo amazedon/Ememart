@@ -87,6 +87,8 @@
     p.expiresAt = row.closes_at ? new Date(row.closes_at).getTime() : (row.expires_at ? new Date(row.expires_at).getTime() : null);   // closes to orders
     p.removeAt = row.expires_at ? new Date(row.expires_at).getTime() : null;                                                        // removed from the app
     p.deleteAt = new Date(row.delete_at).getTime();
+    p.renewCount = row.renew_count || 0;
+    if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) { p.removed = true; p.expired = true; }   // off the feed, still yours for renewing
     if (row.type === 'booking') { p.isBooking = true; p.bookingMeta = row.booking_meta || p.bookingMeta; }
     if (row.promoted_until) p.boostedUntil = new Date(row.promoted_until).getTime();
     ['foodName', 'foodExtras', 'foodCategory', 'bizServiceName', 'bizAvail'].forEach(function (k) { if (p[k]) p[k] = esc(p[k]); });
@@ -213,11 +215,11 @@
     var u = me(); if (!u) { toast('🔐', 'Sign In', 'Please sign in first.'); return; }
     var post = state.posts.find(function (x) { return x.id === postId; });
     if (!post || post.authorId !== u.id) { toast('❌', 'Not allowed', 'You can only renew your own posts.'); return; }
-    var msg = post.retention === 'open' ? 'Is this food still fresh and safe to eat?' : 'Renew this post? Only do it if the food is freshly made and safe to eat.';
+    var msg = !post.isFood ? 'Renew this post for another 30 days? You can only do this once.' : (post.retention === 'open' ? 'Is this food still fresh and safe to eat?' : 'Renew this post? Only do it if the food is freshly made and safe to eat.');
     if (!(await uiConfirm(msg))) return;
     var r = await sb.rpc('renew_post', { p_id: postId });
     if (r.error) { toast('❌', 'Not renewed', /rate limit/i.test(r.error.message) ? 'You renewed too many posts today. Try again tomorrow.' : r.error.message); return; }
-    toast('🔄', 'Renewed', 'Your post is open for orders again.');
+    toast('🔄', 'Renewed', r.data === 'renewed30' ? 'Renewed for another 30 days. You can renew a post once.' : 'Your post is open for orders again.');
     loadPosts();
   };
 
