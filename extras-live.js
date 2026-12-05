@@ -294,4 +294,15 @@
   }
   var gt = setInterval(function () { if (me() && state.posts && state.posts.length) { clearInterval(gt); joinFromLink(); } }, 800);
   setTimeout(function () { clearInterval(gt); }, 30000);
+
+  // ---------- 11. shared post links (?post=<id>) open that post ----------
+  (function () {
+    var id = new URLSearchParams(location.search).get('post') || '';
+    if (!/^[0-9a-f-]{36}$/.test(id)) return;
+    var n = 0, t = setInterval(function () {
+      n++;
+      if ((state.posts || []).some(function (p) { return p.id === id; })) { clearInterval(t); history.replaceState(null, '', location.pathname); try { openPostDetail(id); } catch (e) {} }
+      else if (n > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); toast('⚠️', 'Post not found', 'It may have been removed.'); }
+    }, 800);
+  })();
 })();
