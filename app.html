@@ -11886,6 +11886,8 @@ async function emGetCallNumber(userId){
       const r = await window.sb.rpc('get_call_number', { p_user: userId });
       if(!r.error && r.data) raw = String(r.data);
       else if(r.error && /rate/i.test(r.error.message||'')) return { error:'Too many calls started. Try again in a little while.' };
+      else if(r.error) return { error:'Calling is not set up on the server yet (' + String(r.error.message||r.error.code||'error').slice(0,80) + ').' };
+      else return { error:'This person has no phone number on their account. Tap Send Message to reach them.' };
     } else {
       const u = (state.users||[]).find(x => x.id === userId); raw = (u && u.phone) || '';
     }
