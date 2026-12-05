@@ -359,7 +359,7 @@ VIEWS.users = function () {
     $('ul').innerHTML = '<div class="mute" style="margin:8px 0">' + (r.users || []).length + ' shown (newest first, up to 100)</div>' + (r.users || []).map(function (u) {
       var banned = u.status !== 'active', hardBan = !!u.banned, id = 'data-id="' + esc(u.id) + '"';
       var canGold = !u.business_verified && ['vendor', 'rider', 'artisan'].indexOf(String(u.role)) >= 0;
-      var ticks = (u.verified ? chip('✔ Verified user', 'blue') : '') + (u.business_verified ? chip('✔ Gold business', 'gold') : '');
+      var ticks = u.business_verified ? chip('✔ Verified business', 'gold') : (u.verified ? chip('✔ Verified user', 'blue') : '');
       var main = banned ? btn(hardBan ? 'Unban' : 'Unsuspend', 'data-s="restore" ' + id, 'ok')
                         : btn('Suspend', 'data-s="suspend" ' + id, 'bad') + btn('Ban', 'data-s="ban" ' + id, 'bad');
       main += (!u.verified ? btn('Verify user', 'data-vf="identity" ' + id) : '') + (canGold ? btn('Give gold tick', 'data-vf="business" ' + id, 'goldbtn') : '');
