@@ -200,10 +200,8 @@ document.addEventListener('click', function askOnce(){
   .seller-ring{width:84px;height:84px;margin:0 auto 10px;border-radius:50%;border:3px solid #f59e0b;padding:3px;position:relative}
   .seller-av{width:100%;height:100%;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#047857,#1e293b);color:#fff;font-weight:900;font-size:28px;display:flex;align-items:center;justify-content:center}
   .seller-av img{width:100%;height:100%;object-fit:cover}
-  .seller-tick{position:absolute;right:-6px;bottom:-4px;width:28px;height:28px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center}
-  .seller-tick i{width:22px;height:22px;border-radius:50%;background:#1d8cf8;display:flex;align-items:center;justify-content:center}
-  .seller-tick svg{width:14px;height:14px;fill:#fff}
-  .seller-tick.biz i{background:linear-gradient(135deg,#ffe082,#f5b700 55%,#c47f00)}
+  .seller-tick{position:absolute;right:-6px;bottom:-4px;width:26px;height:26px;display:flex;filter:drop-shadow(0 0 2px rgba(0,0,0,.45))}
+  .seller-tick svg{width:26px;height:26px;margin:0}
   .seller-name{font-weight:900;font-size:15px;color:#f9fafb;margin-bottom:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .seller-btn{display:inline-flex;align-items:center;gap:4px;background:#065f46;color:#fff;font-weight:800;font-size:12px;padding:9px 16px;border-radius:999px}
   .seller-btn .ico{width:14px;height:14px}
@@ -8067,8 +8065,8 @@ const PARTNER_TITLES = {
 };
 function partnerCardEl(s){
   const photo = (typeof getAvatar === 'function') ? getAvatar(s.id) : null;
-  const tick = '<span class="seller-tick" title="Verified user"><i><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></i></span>';
-  const tickBiz = '<span class="seller-tick biz" title="Verified business"><i><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></i></span>';
+  const tick = '<span class="seller-tick" title="Verified user">' + window.blueTick(26) + '</span>';
+  const tickBiz = '<span class="seller-tick" title="Verified business">' + window.goldTick(26) + '</span>';
   const card = document.createElement('div');
   card.className = 'seller-card';
   card.onclick = () => openVendorProfile(s.id);
@@ -8124,8 +8122,8 @@ function buildSellersRow(posts){
   const sellers = Object.values(by).sort((a,b) => (b.verified - a.verified) || (b.n - a.n)).slice(0, 12);
   if(!sellers.length) return null;
   const wrap = document.createElement('div');
-  const tick = '<span class="seller-tick" title="Verified user"><i><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></i></span>';
-  const tickBiz = '<span class="seller-tick biz" title="Verified business"><i><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></i></span>';
+  const tick = '<span class="seller-tick" title="Verified user">' + window.blueTick(26) + '</span>';
+  const tickBiz = '<span class="seller-tick" title="Verified business">' + window.goldTick(26) + '</span>';
   wrap.innerHTML = `
     <div class="sellers-head"><b>🔥 Top Sellers</b><span>${sellers.length} active ${sellers.length===1?'store':'stores'}</span></div>
     <div class="sellers-row"></div>`;
@@ -19809,12 +19807,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261205b"></script>
-<script src="backend.js?v=20261205b"></script>
-<script src="posts-live.js?v=20261205b"></script>
-<script src="orders-live.js?v=20261205b"></script>
-<script src="programs-live.js?v=20261205b"></script>
-<script src="partners-live.js?v=20261205b"></script>
-<script src="notifications-live.js?v=20261205b"></script>
-<script src="extras-live.js?v=20261205b"></script>
-<script src="support.js?v=20261205b"></script>
+<script src="rules.js?v=20261205c"></script>
+<script src="backend.js?v=20261205c"></script>
+<script src="posts-live.js?v=20261205c"></script>
+<script src="orders-live.js?v=20261205c"></script>
+<script src="programs-live.js?v=20261205c"></script>
+<script src="partners-live.js?v=20261205c"></script>
+<script src="notifications-live.js?v=20261205c"></script>
+<script src="extras-live.js?v=20261205c"></script>
+<script src="support.js?v=20261205c"></script>
