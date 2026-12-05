@@ -30,6 +30,30 @@
   .big { font-size:22px; font-weight:700; }
   table { width:100%; border-collapse:collapse; } td, th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
   a { color:var(--ok); }
+  /* user cards */
+  .ucard { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .ucard.off { border-color:#5b2a2a; }
+  .uhead { display:flex; align-items:center; gap:12px; }
+  .uav { width:42px; height:42px; border-radius:12px; background:var(--ok); color:#06201a; font-weight:800; font-size:18px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .uname { font-size:16px; font-weight:700; overflow-wrap:anywhere; }
+  .uchips { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .chip { font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px; border:1px solid var(--line); color:var(--mute); text-transform:capitalize; white-space:nowrap; }
+  .chip.role { color:var(--text); }
+  .chip.blue { color:#60a5fa; border-color:#1e3a5f; }
+  .chip.gold { color:#e0a800; border-color:#5c4a10; }
+  .chip.green { color:var(--ok); border-color:#1d5a44; }
+  .chip.red { color:var(--bad); border-color:#5b2a2a; }
+  .ureason { margin-top:10px; font-size:12px; color:var(--bad); }
+  .ufacts { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; margin:12px 0; padding-top:12px; border-top:1px solid var(--line); }
+  .ufacts div { display:flex; flex-direction:column; min-width:0; }
+  .ufacts span { font-size:11px; } .ufacts b { font-weight:600; font-size:13px; overflow-wrap:anywhere; }
+  .uact { display:flex; flex-wrap:wrap; gap:8px; }
+  .uact .btn { padding:8px 12px; }
+  .btn.goldbtn { color:#e0a800; border-color:#5c4a10; }
+  .umore { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+  .umore summary { cursor:pointer; color:var(--mute); font-size:13px; padding:4px 0 8px; user-select:none; }
+  .umore[open] summary { color:var(--text); }
+  @media (min-width:700px){ .ufacts { grid-template-columns:repeat(5,1fr); } }
   #login { max-width:360px; margin:12vh auto; }
   .hidden { display:none !important; }
   /* sections that open and close when you tap their heading */
@@ -330,19 +354,36 @@ VIEWS.users = function () {
     var r = await api('GET', '/admin/users?q=' + encodeURIComponent($('uq').value) + '&status=' + $('ust').value);
     if (!r._ok) return $('ul').innerHTML = '<p class="bad">' + esc(r._err) + '</p>';
     var money = r.can_see_money;
-    $('ul').innerHTML = '<div class="mute">' + (r.users || []).length + ' shown (newest first, up to 100)</div><div style="overflow-x:auto"><table><tr><th>Name</th><th>Contact</th><th>Role</th>' + (money ? '<th>Wallet</th><th>Deposited</th>' : '') + '<th>Status</th><th></th></tr>' + (r.users || []).map(function (u) {
-      var banned = u.status !== 'active', hardBan = !!u.banned;
-      return '<tr><td>' + esc(u.full_name) + (u.verified ? ' <span class="ok">✔ verified user</span>' : '') + (u.business_verified ? ' <span style="color:#e0a800;font-weight:700">✔ verified business</span>' : '') + '<br><span class="mute">Joined ' + esc(when(u.created_at)) + '</span></td><td class="mute">' + esc(u.email) + '<br>' + esc(u.phone) + '</td><td>' + esc(u.role) + '<br><span class="mute">' + esc(u.tier) + '</span></td>' +
-        (money ? '<td><b>' + naira(u.balance_kobo) + '</b></td><td>' + naira(u.deposited_kobo) + '<br><span class="mute">' + esc(u.deposit_count || 0) + ' deposits</span></td>' : '') +
-        '<td class="' + (banned ? 'bad' : 'ok') + '">' + (banned ? (hardBan ? 'BANNED' : 'SUSPENDED') : 'active') + (banned && u.suspended_reason ? '<br><span class="mute">' + esc(u.suspended_reason) + '</span>' : '') + '</td><td><div class="row">' +
-        (banned ? '<button class="btn ok" data-s="restore" data-id="' + esc(u.id) + '">' + (hardBan ? 'Unban' : 'Unsuspend') + '</button>'
-                : '<button class="btn bad" data-s="suspend" data-id="' + esc(u.id) + '">Suspend</button><button class="btn bad" data-s="ban" data-id="' + esc(u.id) + '">Ban</button>') +
-        (!u.verified ? '<button class="btn" data-vf="identity" data-id="' + esc(u.id) + '">Verify user</button>' : '') +
-        (!u.business_verified && ['vendor','rider','artisan'].indexOf(String(u.role)) >= 0 ? '<button class="btn" data-vf="business" data-id="' + esc(u.id) + '">Give gold tick</button>' : '') +
-        (money ? '<button class="btn" data-lim="1" data-id="' + esc(u.id) + '">Limits</button>' : '') +
-        (money ? '<button class="btn" data-tx="1" data-id="' + esc(u.email || u.phone || u.full_name) + '">Transactions</button>' : '') +
-        (u.verified ? '<button class="btn" data-rv="1" data-id="' + esc(u.id) + '">Remove blue tick</button>' : '') + (u.business_verified ? '<button class="btn" data-rv="2" data-id="' + esc(u.id) + '">Remove gold tick</button>' : '') + '<button class="btn" data-em="1" data-cur="' + esc(u.email) + '" data-id="' + esc(u.id) + '">Change email</button></div></td></tr>';
-    }).join('') + '</table></div>';
+    function chip(t, cls) { return '<span class="chip ' + (cls || '') + '">' + esc(t) + '</span>'; }
+    function btn(label, attrs, cls) { return '<button class="btn ' + (cls || '') + '" ' + attrs + '>' + label + '</button>'; }
+    $('ul').innerHTML = '<div class="mute" style="margin:8px 0">' + (r.users || []).length + ' shown (newest first, up to 100)</div>' + (r.users || []).map(function (u) {
+      var banned = u.status !== 'active', hardBan = !!u.banned, id = 'data-id="' + esc(u.id) + '"';
+      var canGold = !u.business_verified && ['vendor', 'rider', 'artisan'].indexOf(String(u.role)) >= 0;
+      var ticks = (u.verified ? chip('✔ Verified user', 'blue') : '') + (u.business_verified ? chip('✔ Gold business', 'gold') : '');
+      var main = banned ? btn(hardBan ? 'Unban' : 'Unsuspend', 'data-s="restore" ' + id, 'ok')
+                        : btn('Suspend', 'data-s="suspend" ' + id, 'bad') + btn('Ban', 'data-s="ban" ' + id, 'bad');
+      main += (!u.verified ? btn('Verify user', 'data-vf="identity" ' + id) : '') + (canGold ? btn('Give gold tick', 'data-vf="business" ' + id, 'goldbtn') : '');
+      var more = (money ? btn('Limits', 'data-lim="1" ' + id) + btn('Transactions', 'data-tx="1" data-id="' + esc(u.email || u.phone || u.full_name) + '"') : '')
+        + btn('Change email', 'data-em="1" data-cur="' + esc(u.email) + '" ' + id)
+        + (u.verified ? btn('Remove blue tick', 'data-rv="1" ' + id) : '') + (u.business_verified ? btn('Remove gold tick', 'data-rv="2" ' + id) : '');
+      return '<div class="ucard' + (banned ? ' off' : '') + '">'
+        + '<div class="uhead"><div class="uav">' + esc((u.full_name || '?').trim().charAt(0).toUpperCase()) + '</div>'
+        + '<div class="grow"><div class="uname">' + esc(u.full_name) + '</div><div class="uchips">' + chip(u.role || 'user', 'role') + chip(u.tier || 'free') + ticks + '</div></div>'
+        + chip(banned ? (hardBan ? 'Banned' : 'Suspended') : 'Active', banned ? 'red' : 'green') + '</div>'
+        + (banned && u.suspended_reason ? '<div class="ureason">' + esc(u.suspended_reason) + '</div>' : '')
+        + '<div class="ufacts"><div><span class="mute">Email</span><b>' + esc(u.email || '—') + '</b></div><div><span class="mute">Phone</span><b>' + esc(u.phone || '—') + '</b></div>'
+        + '<div><span class="mute">Joined</span><b>' + esc(when(u.created_at)) + '</b></div>'
+        + (money ? '<div><span class="mute">Wallet</span><b>' + naira(u.balance_kobo) + '</b></div><div><span class="mute">Deposited</span><b>' + naira(u.deposited_kobo) + ' (' + esc(u.deposit_count || 0) + ')</b></div>' : '') + '</div>'
+        + '<div class="uact">' + main + '</div>'
+        + '<details class="umore"><summary>More actions</summary><div class="uact">' + more + '</div></details></div>';
+    }).join('');
+    // only one "More actions" section stays open at a time
+    $('ul').querySelectorAll('details.umore').forEach(function (d) {
+      d.addEventListener('toggle', function () {
+        if (!d.open) return;
+        $('ul').querySelectorAll('details.umore[open]').forEach(function (o) { if (o !== d) o.open = false; });
+      });
+    });
   }
   $('ugo').onclick = go; $('uq').onkeydown = function (e) { if (e.key === 'Enter') go(); };
   $('view').onclick = async function (e) {
