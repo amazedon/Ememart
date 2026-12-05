@@ -4573,8 +4573,8 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
 
         <div id="general-biz-inputs" class="hidden flex-col gap-3">
           <div class="flex flex-col gap-1">
-            <label class="label-sm">Service / business title*</label>
-            <input type="text" id="biz-service-name" placeholder="AC Repair & Maintenance" class="inp">
+            <label class="label-sm" id="lbl-biz-title">Title*</label>
+            <input type="text" id="biz-service-name" placeholder="What do you offer?" class="inp">
           </div>
           <div id="biz-type-wrapper" class="flex flex-col gap-1">
             <label class="label-sm">Service type</label>
@@ -4586,9 +4586,10 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
             </select>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <div class="flex flex-col gap-1"><label class="label-sm">Price (₦)</label><input type="number" id="biz-price" placeholder="Leave empty if it varies" class="inp"></div>
-            <div class="flex flex-col gap-1"><label class="label-sm">Working hours</label><input type="text" id="biz-avail" placeholder="Mon-Sat, 8am-6pm" class="inp"></div>
+            <div class="flex flex-col gap-1"><label class="label-sm" id="lbl-biz-price">Price (₦)</label><input type="number" id="biz-price" inputmode="numeric" placeholder="e.g. 5000" class="inp"></div>
+            <div class="flex flex-col gap-1"><label class="label-sm">Working hours</label><input type="text" id="biz-avail" placeholder="e.g. 8am to 6pm" class="inp"></div>
           </div>
+          <p id="pf-price-hint" class="text-[10px] text-gray-500 hidden"></p>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
@@ -4599,12 +4600,12 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
               <option>Fixed</option><option>Negotiable</option><option>Per Hour</option><option>Per Job</option>
             </select>
           </div>
-          <div class="flex flex-col gap-1">
+          <div id="pf-subcat-wrap" class="flex flex-col gap-1">
             <label class="label-sm">Sub-category</label>
             <input type="text" id="pf-subcat" placeholder="e.g. Fried rice" class="inp">
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-2">
+        <div id="pf-grid2" class="grid grid-cols-2 gap-2">
           <div id="pf-condition-wrap" class="flex flex-col gap-1">
             <label class="label-sm">Condition</label>
             <select id="pf-condition" class="inp">
@@ -4612,7 +4613,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
               <option>Brand new</option><option>Fairly used</option><option>Used</option><option>Fresh / made today</option>
             </select>
           </div>
-          <div class="flex flex-col gap-1">
+          <div id="pf-tags-wrap" class="flex flex-col gap-1">
             <label class="label-sm">Tags / keywords</label>
             <input type="text" id="pf-tags" placeholder="spicy, party, cheap" class="inp">
           </div>
@@ -4659,22 +4660,23 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <div class="flex flex-col gap-1"><label class="label-sm">Duration of a job</label><input type="text" id="pf-duration" placeholder="e.g. 2-3 hours" class="inp"></div>
+          <div class="flex flex-col gap-1"><label class="label-sm">Duration of a job</label><input type="text" id="pf-duration" placeholder="e.g. 2 to 3 hours" class="inp"></div>
           <div class="flex flex-col gap-1"><label class="label-sm">Experience</label><input type="text" id="pf-experience" placeholder="e.g. 6 years" class="inp"></div>
         </div>
-        <div class="flex flex-col gap-1"><label class="label-sm">Materials / what's included</label><input type="text" id="pf-materials" placeholder="e.g. Parts and labour, 1 month warranty" class="inp"></div>
+        <div class="flex flex-col gap-1"><label class="label-sm">What is included</label><input type="text" id="pf-materials" placeholder="e.g. Parts and labour, 1 month warranty" class="inp"></div>
       </section>
 
       <section id="pf-rider-extra" class="pf-card hidden">
-        <div class="pf-head">Delivery service details</div>
+        <div class="pf-head">Your delivery service</div>
         <div class="grid grid-cols-2 gap-2">
-          <div class="flex flex-col gap-1"><label class="label-sm">Vehicle</label><input type="text" id="pf-vehicle" placeholder="e.g. Motorbike" class="inp"></div>
-          <div class="flex flex-col gap-1"><label class="label-sm">Route / area covered</label><input type="text" id="pf-route" placeholder="e.g. Onitsha to Nnewi" class="inp"></div>
+          <div class="flex flex-col gap-1"><label class="label-sm">Vehicle</label>
+            <select id="pf-vehicle" class="inp"><option value="">Choose one</option><option>Motorbike</option><option>Bicycle</option><option>Tricycle (Keke)</option><option>Car</option><option>Van</option><option>Truck</option></select></div>
+          <div class="flex flex-col gap-1"><label class="label-sm">Areas you cover</label><input type="text" id="pf-route" placeholder="e.g. Nnewi and Onitsha" class="inp"></div>
         </div>
       </section>
 
       <!-- 3. Delivery & availability -->
-      <section class="pf-card">
+      <section id="pf-delivery-card" class="pf-card">
         <div class="pf-head">Delivery and availability</div>
         <div class="grid grid-cols-2 gap-2">
           <div class="flex flex-col gap-1">
@@ -4705,7 +4707,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       </div>
 
       <!-- 5. Custom details -->
-      <section class="pf-card">
+      <section id="pf-more-card" class="pf-card">
         <div class="pf-head">More details <span class="pf-sub">optional</span></div>
         <div id="pf-custom-rows" class="flex flex-col gap-2"></div>
         <button type="button" onclick="addCustomDetailRow()" class="btn-sm-outline text-[11px]">+ Add a detail</button>
@@ -11296,6 +11298,17 @@ function refreshPostFormRoleFields(){
   el('pf-rider-extra')?.classList.toggle('hidden', !isRider);
   el('pf-condition-wrap')?.classList.toggle('hidden', isFood || isRider);
   el('pf-stock-wrap')?.classList.toggle('hidden', isFood);
+  // Riders and artisans get a short, simple form: no sub-category, tags, condition, stock, delivery options or extra details
+  const svc = isRider || isArtisan;
+  ['pf-subcat-wrap','pf-grid2','pf-delivery-card','pf-more-card'].forEach(i => el(i)?.classList.toggle('hidden', svc));
+  if(svc){
+    const set = (id, k, v) => { const e = el(id); if(e) e[k] = v; };
+    set('lbl-biz-title', 'textContent', isRider ? 'What do you offer?*' : 'What service do you offer?*');
+    set('biz-service-name', 'placeholder', isRider ? 'e.g. Fast delivery around Nnewi' : 'e.g. Electrician, Plumber or Hair stylist');
+    set('lbl-biz-price', 'textContent', isRider ? 'Price per trip (₦)' : 'Your price (₦)');
+    set('biz-price', 'placeholder', isRider ? 'e.g. 1500' : 'e.g. 5000');
+    { const h = el('pf-price-hint'); if(h){ h.classList.remove('hidden'); h.textContent = isRider ? 'You set your own delivery price. Customers see it before they book you.' : 'Add a price so customers can hire and pay you safely through escrow. Leave it empty if the price depends on the job.'; } }
+  }
 
   // description hint that fits what is being listed
   const ta = el('post-text');
@@ -19807,12 +19820,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261205c"></script>
-<script src="backend.js?v=20261205c"></script>
-<script src="posts-live.js?v=20261205c"></script>
-<script src="orders-live.js?v=20261205c"></script>
-<script src="programs-live.js?v=20261205c"></script>
-<script src="partners-live.js?v=20261205c"></script>
-<script src="notifications-live.js?v=20261205c"></script>
-<script src="extras-live.js?v=20261205c"></script>
-<script src="support.js?v=20261205c"></script>
+<script src="rules.js?v=20261205d"></script>
+<script src="backend.js?v=20261205d"></script>
+<script src="posts-live.js?v=20261205d"></script>
+<script src="orders-live.js?v=20261205d"></script>
+<script src="programs-live.js?v=20261205d"></script>
+<script src="partners-live.js?v=20261205d"></script>
+<script src="notifications-live.js?v=20261205d"></script>
+<script src="extras-live.js?v=20261205d"></script>
+<script src="support.js?v=20261205d"></script>
