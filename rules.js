@@ -30,15 +30,17 @@
       '" viewBox="0 0 24 24" role="img" aria-label="Verified"><title>Verified</title><circle cx="12" cy="12" r="11" fill="#1d9bf0"/>' +
       '<path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   };
-  // Gold tick = Verified business (CAC). Blue tick = Verified user (ID). A person can have both.
+  // One badge per person: a Verified business shows ONLY the gold tick (it replaces the blue one). Blue = Verified user (ID).
   window.goldTick = function (size) {
     size = size || 14;
     return '<svg class="inline-block ml-0.5" style="vertical-align:-2px" width="' + size + '" height="' + size +
-      '" viewBox="0 0 24 24" role="img" aria-label="Verified business"><title>Verified business</title><circle cx="12" cy="12" r="11" fill="#e0a800"/>' +
+      '" viewBox="0 0 24 24" role="img" aria-label="Verified business"><title>Verified business</title>' +
+      '<defs><linearGradient id="emGoldG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe082"/><stop offset=".5" stop-color="#f5b700"/><stop offset="1" stop-color="#c47f00"/></linearGradient></defs>' +
+      '<circle cx="12" cy="12" r="11" fill="url(#emGoldG)"/><circle cx="12" cy="12" r="10.2" fill="none" stroke="#fff3c4" stroke-opacity=".55" stroke-width=".8"/>' +
       '<path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   };
   window.vTicks = function (user, business, size) {
-    return (user ? window.blueTick(size) : '') + (business ? window.goldTick(size) : '');
+    return business ? window.goldTick(size) : (user ? window.blueTick(size) : '');
   };
   window.vFlags = function (id, rec) {
     var m = (window.EM_VERIFY || {})[id] || {};
