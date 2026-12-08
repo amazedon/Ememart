@@ -2261,6 +2261,21 @@ adminRoutes.post("/admin/users/:id/set-name", async (c) => {
   return c.json({ ok: true });
 });
 
+adminRoutes.post("/admin/users/:id/business-name", async (c) => {
+  need(c, "verification");
+  const b = await parseBody(c, z.object({ business_name: z.string().trim().min(2).max(80).optional(), reason: z.string().trim().min(3).max(300) }));
+  const id = c.req.param("id");
+  const { data: t } = await admin.from("profiles").select("business_verified, business_name, business").eq("id", id).maybeSingle();
+  if (!t) throw new HttpError(404, "User not found");
+  if (!t.business_verified) throw new HttpError(400, "Give the gold tick first");
+  const nm = (b.business_name || String(t.business ?? "")).trim();
+  if (nm.length < 2) throw new HttpError(400, "This person has not typed a business name yet");
+  const { error } = await admin.from("profiles").update({ business_name: nm, display_mode: "business" }).eq("id", id);
+  if (error) throw new HttpError(409, /duplicate|unique/i.test(error.message) ? "That business name is already used by another account" : error.message);
+  await audit(c.get("uid"), "verification.business_name_set", id, { from: t.business_name, to: nm, reason: b.reason });
+  return c.json({ ok: true, business_name: nm });
+});
+
 adminRoutes.post("/admin/users/:id/revoke-verification", async (c) => {
   need(c, "verification");
   const { reason, track } = await parseBody(c, z.object({ reason: z.string().min(3).max(500), track: z.enum(["identity", "business"]).default("identity") }));
@@ -2419,13 +2434,15 @@ adminRoutes.post("/admin/users/:id/verify", async (c) => {
   need(c, "verification");
   const b = await parseBody(c, z.object({ track: z.enum(["identity", "business"]), reason: z.string().trim().min(3).max(300), business_name: z.string().trim().min(2).max(80).optional() }));
   const id = c.req.param("id");
-  const { data: t } = await admin.from("profiles").select("id, role, verified, business_verified").eq("id", id).maybeSingle();
+  const { data: t } = await admin.from("profiles").select("id, role, verified, business_verified, business").eq("id", id).maybeSingle();
   if (!t) throw new HttpError(404, "User not found");
   const now = new Date().toISOString();
   if (b.track === "business") {
     if (!["vendor", "rider", "artisan"].includes(String(t.role))) throw new HttpError(400, "The gold tick is only for kitchens, riders and artisans");
     // you are vouching for them, so the blue tick comes with it if they do not have it yet
-    const extra = b.business_name ? { business_name: b.business_name, display_mode: "business" } : {};
+    // the name the person typed in their own profile becomes the public business name (unless you type another)
+    const bname = (b.business_name || String(t.business ?? "")).trim();
+    const extra = bname.length >= 2 ? { business_name: bname, display_mode: "business" } : {};
     const { error: gErr } = await admin.from("profiles").update(t.verified ? { business_verified: true, business_verified_at: now, ...extra }
       : { business_verified: true, business_verified_at: now, verified: true, verified_kind: "admin", verified_at: now, ...extra }).eq("id", id);
     if (gErr) throw new HttpError(409, /duplicate|unique/i.test(gErr.message) ? "That business name is already used by another account" : gErr.message);
@@ -2435,7 +2452,7 @@ adminRoutes.post("/admin/users/:id/verify", async (c) => {
   await notify(id, "verified", b.track === "business" ? "Your business is verified" : "You are verified",
     b.track === "business" ? "Your gold Verified business tick is now live." : "Your blue Verified user tick is now live and your limits are higher.", {});
   await audit(c.get("uid"), b.track === "business" ? "verification.admin_granted_business" : "verification.admin_granted_identity", id, { reason: b.reason });
-  return c.json({ ok: true });
+  return c.json({ ok: true, business_name: (extra as any).business_name ?? null });
 });
 
 // per-account limits. Anything left empty follows the normal limits for that person's tier.
