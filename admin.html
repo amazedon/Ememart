@@ -272,6 +272,11 @@ VIEWS.verifications = async function (status) {
       var p = v.profiles || {}, isImg = safeUrl(v.document_url) && !/\.pdf(\?|$)/i.test(v.document_path || '');
       return '<div class="card"><div class="row"><b class="grow">' + esc(p.full_name) + '</b><span class="mute">' + esc(KINDNAME[v.kind] || String(v.kind).toUpperCase()) + ' · ' + esc(when(v.created_at)) + '</span></div>' +
         '<div class="mute">' + esc(p.email) + ' · ' + esc(p.phone) + ' · ' + esc(p.role) + '</div>' +
+        (v.business_name ? '<p>Business name typed by user: <b style="font-size:16px">' + esc(v.business_name) + '</b><span class="mute"> Check it matches the CAC document. It becomes their public name when you accept.</span></p>' : '') +
+        (function(){ var bn = v.bank_name, pn = p.full_name; var norm = function(x){ return String(x||'').toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean).sort().join(' '); };
+          if (!bn) return '<div class="bad" style="margin:6px 0">No dedicated account. Do not approve.</div>';
+          var same = norm(bn) === norm(pn);
+          return '<div style="margin:6px 0;padding:8px 10px;border-radius:10px;border:1px solid ' + (same ? '#1f6f43' : '#8a5a00') + '">Name confirmed by bank: <b>' + esc(bn) + '</b> ' + (same ? '<span class="ok">matches profile</span>' : '<span class="bad">differs from profile name</span>') + '<div class="mute">Compare with the name printed on the ID below. Approve only if they are the same person.</div></div>'; })() +
         '<p>ID number: <b style="font-size:16px">' + esc(v.document_number || 'not given') + '</b></p>' +
         (safeUrl(v.document_url) ? (isImg ? '<a target="_blank" rel="noopener" href="' + esc(v.document_url) + '"><img src="' + esc(v.document_url) + '" alt="ID card" style="max-width:100%;max-height:320px;border-radius:10px;border:1px solid var(--line);display:block;margin:6px 0"></a>' : '<p><a target="_blank" rel="noopener" href="' + esc(v.document_url) + '">Open the ID document (PDF)</a></p>') : '<p class="bad">No ID photo was uploaded.</p>') +
         (v.kind === 'cac' ? (safeUrl(v.extra_url) ? '<div class="mute">CAC Status Report / MEMART</div>' + (/\.pdf(\?|$)/i.test(v.extra_document_path || '') ? '<p><a target="_blank" rel="noopener" href="' + esc(v.extra_url) + '">Open the Status Report / MEMART (PDF)</a></p>' : '<a target="_blank" rel="noopener" href="' + esc(v.extra_url) + '"><img src="' + esc(v.extra_url) + '" alt="Status report" style="max-width:100%;max-height:320px;border-radius:10px;border:1px solid var(--line);display:block;margin:6px 0"></a>') : '<p class="bad">No Status Report or MEMART was uploaded.</p>') : '') +
@@ -367,6 +372,7 @@ VIEWS.users = function () {
                         : btn('Suspend', 'data-s="suspend" ' + id, 'bad') + btn('Ban', 'data-s="ban" ' + id, 'bad');
       main += (!u.verified ? btn('Verify user', 'data-vf="identity" ' + id) : '') + (canGold ? btn('Give gold tick', 'data-vf="business" ' + id, 'goldbtn') : '');
       var more = (money ? btn('Limits', 'data-lim="1" ' + id) + btn('Transactions', 'data-tx="1" data-id="' + esc(u.email || u.phone || u.full_name) + '"') : '')
+        + btn('Correct name', 'data-nm="1" data-cur="' + esc(u.full_name) + '" ' + id)
         + btn('Change email', 'data-em="1" data-cur="' + esc(u.email) + '" ' + id)
         + (u.verified ? btn('Remove blue tick', 'data-rv="1" ' + id) : '') + (u.business_verified ? btn('Remove gold tick', 'data-rv="2" ' + id) : '');
       return '<div class="ucard' + (banned ? ' off' : '') + '">'
@@ -392,6 +398,12 @@ VIEWS.users = function () {
   $('view').onclick = async function (e) {
     var b = e.target.closest('button[data-id]'); if (!b) return;
     if (b.dataset.tx) { window._txq = b.dataset.id; return open('finance'); }
+    if (b.dataset.nm) {
+      var nn = await ask('Correct name for this user (now: ' + b.dataset.cur + '). Only use when the bank name has a typo:'); if (!nn) return;
+      var why3 = await ask('Reason (kept in the audit log):'); if (!why3) return;
+      var z3 = await api('POST', '/admin/users/' + b.dataset.id + '/set-name', { full_name: nn.trim(), reason: why3 });
+      if (!z3._ok) return say(z3._err); say('Name corrected.'); return go();
+    }
     if (b.dataset.em) {
       var ne = await ask('New sign-in email for this user (now: ' + b.dataset.cur + '):'); if (!ne) return;
       var why2 = await ask('Reason for the change (kept in the audit log):'); if (!why2) return;
@@ -407,7 +419,8 @@ VIEWS.users = function () {
     if (b.dataset.vf) {
       var vbiz = b.dataset.vf === 'business';
       var vwhy = await ask('Reason for giving the ' + (vbiz ? 'gold Verified business' : 'blue Verified user') + ' tick directly (kept in the audit log):'); if (!vwhy) return;
-      var vx = await api('POST', '/admin/users/' + b.dataset.id + '/verify', { track: b.dataset.vf, reason: vwhy });
+      var vbn = vbiz ? await ask('Business name to show publicly (leave empty to keep their personal name):') : null;
+      var vx = await api('POST', '/admin/users/' + b.dataset.id + '/verify', { track: b.dataset.vf, reason: vwhy, business_name: vbn ? vbn.trim() : undefined });
       if (!vx._ok) return say(vx._err); say('Done. The person has been notified.'); return go();
     }
     if (b.dataset.lim) return limitsPanel(b.dataset.id);
