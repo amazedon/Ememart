@@ -777,6 +777,15 @@ me.post("/me/role", async (c) => {
   return c.json({ pending: true, role: b.role }, 201);
 });
 
+// Verified businesses choose which name the public sees
+me.post("/me/display-mode", async (c) => {
+  const p = c.get("profile");
+  const b = await parseBody(c, z.object({ mode: z.enum(["business", "personal"]) }));
+  if (!p.business_verified || !p.business_name) throw new HttpError(400, "Only a verified business can choose a public name");
+  await admin.from("profiles").update({ display_mode: b.mode }).eq("id", p.id);
+  return c.json({ ok: true, mode: b.mode });
+});
+
 // Verification (CAC / NIN / license). Admin reviews manually.
 me.post("/verification", async (c) => {
   const p = c.get("profile");
@@ -786,13 +795,19 @@ me.post("/verification", async (c) => {
     document_path: z.string().min(5),   // photo of the ID, in the private kyc-docs bucket: "<uid>/file.jpg"
     selfie_path: z.string().optional(),
     extra_document_path: z.string().optional(),   // CAC Status Report or MEMART
+    business_name: z.string().trim().min(2).max(80).optional(),   // registered business name, as written on the CAC document
   }));
+  if (b.kind === "cac" && !b.business_name) throw new HttpError(400, "Type your registered business name exactly as it is on your CAC document");
   if (b.kind === "cac" && !b.extra_document_path) throw new HttpError(400, "Upload your CAC Status Report or MEMART as well");
   for (const path of [b.document_path, b.selfie_path, b.extra_document_path]) {
     if (path && !path.startsWith(p.id + "/")) throw new HttpError(400, "File must be in your own folder");
   }
   if (b.kind === "nin" && !/^\d{11}$/.test(b.document_number)) throw new HttpError(400, "NIN must be 11 digits");
   const isBusiness = b.kind === "cac";
+  {
+    const { data: va } = await admin.from("virtual_accounts").select("account_name").eq("user_id", p.id).maybeSingle();
+    if (!va) throw new HttpError(400, "Get your dedicated account number first (Fund wallet). Your name is confirmed by the bank there, and we match it with your ID.");
+  }
   if (isBusiness && !["vendor", "rider", "artisan"].includes(String(p.role))) throw new HttpError(400, "The gold tick is for kitchens, riders and artisans");
   if (isBusiness && !p.verified) throw new HttpError(400, "Verify your identity first (NIN, voter's card, driver's licence or passport), then you can verify your business");
   if (isBusiness && p.business_verified) throw new HttpError(409, "Your business is already verified");
@@ -802,6 +817,10 @@ me.post("/verification", async (c) => {
     const { data: found } = await admin.storage.from("kyc-docs").list(folder, { search: file, limit: 1 });
     if (!found?.length) throw new HttpError(400, "The ID photo did not upload. Please try again.");
   }
+  if (isBusiness) {
+    const { data: taken } = await admin.from("profiles").select("id").ilike("business_name", b.business_name!.replace(/[%_]/g, "")).neq("id", p.id).limit(1);
+    if (taken?.length) throw new HttpError(409, "Another business already uses this name. If it is yours, contact support.");
+  }
   // identity and business are separate: one of each can be waiting at the same time
   const { data: waiting } = await admin.from("verification_requests").select("id, kind")
     .eq("user_id", p.id).eq("status", "pending");
@@ -809,6 +828,7 @@ me.post("/verification", async (c) => {
   const { data, error } = await admin.from("verification_requests").insert({
     user_id: p.id, kind: b.kind, document_number_encrypted: await encrypt(b.document_number),
     document_path: b.document_path, selfie_path: b.selfie_path, extra_document_path: b.extra_document_path,
+    business_name: isBusiness ? b.business_name : null,
   }).select("id").single();
   if (error) throw new HttpError(400, error.message);
   await audit(p.id, "verification.submitted", data.id, { kind: b.kind });
@@ -1561,11 +1581,12 @@ async function releaseHoursFor(o: any): Promise<number> {
 async function placeFor(buyer: string, post: any, qty: number, amountKobo: number, extraSnapshot: Record<string, unknown> = {}, extra: { delivery_fee_kobo?: number; address?: string; note?: string } = {}) {
   if (post.author_id === buyer) throw new HttpError(400, "You cannot buy your own item");
   const { count } = await admin.from("orders").select("id", { count: "exact", head: true }).eq("buyer_id", buyer).not("status", "in", "(refunded,cancelled)");
+  const { data: seller0 } = await admin.from("public_profiles").select("full_name").eq("id", post.author_id).maybeSingle();
   const { data: seller } = await admin.from("profiles").select("full_name, status").eq("id", post.author_id).single();
   if (seller?.status !== "active") throw new HttpError(400, "This seller is unavailable");
   const snapshot = {
     title: post.title, description: post.description, price_kobo: post.price_kobo, quantity: qty,
-    type: post.type, image: post.images?.[0] ?? null, seller_name: seller.full_name, ...extraSnapshot,
+    type: post.type, image: post.images?.[0] ?? null, seller_name: seller0?.full_name ?? seller.full_name, ...extraSnapshot,
   };
   const { data, error } = await admin.rpc("place_order", {
     p_buyer: buyer, p_seller: post.author_id, p_post: post.id, p_snapshot: snapshot,
@@ -1683,7 +1704,10 @@ orders.get("/orders", async (c) => {
   const mine = (data ?? []).filter((o: any) => o.buyer_id === uid && ["held", "delivered"].includes(o.status)).map((o: any) => o.id);
   const { data: codes } = mine.length ? await admin.from("order_codes").select("order_id, code").in("order_id", mine) : { data: [] };
   const codeOf = new Map((codes ?? []).map((r: any) => [r.order_id, r.code]));
-  const out = (data ?? []).map((o: any) => ({ ...o, buyer_name: name.get(o.buyer_id)?.full_name ?? "", seller_name: name.get(o.seller_id)?.full_name ?? "", delivery_code: codeOf.get(o.id) ?? null }));
+  const { data: realNames } = ids.length ? await admin.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
+  const real = new Map((realNames ?? []).map((r: any) => [r.id, r.full_name]));
+  const realIfDiff = (id: string) => { const r = real.get(id), d = name.get(id)?.full_name; return r && d && r !== d ? r : null; };
+  const out = (data ?? []).map((o: any) => ({ ...o, buyer_name: name.get(o.buyer_id)?.full_name ?? "", seller_name: name.get(o.seller_id)?.full_name ?? "", seller_real_name: realIfDiff(o.seller_id), delivery_code: codeOf.get(o.id) ?? null }));
   return c.json({ orders: out });
 });
 
@@ -2175,14 +2199,17 @@ adminRoutes.get("/admin/verifications", async (c) => {
   need(c, "verification");
   const status = c.req.query("status") ?? "pending";
   const { data } = await admin.from("verification_requests")
-    .select("id, kind, status, document_path, selfie_path, extra_document_path, created_at, reviewed_at, reject_reason, user_id, profiles(full_name, phone, email, role)")
+    .select("id, kind, status, document_path, selfie_path, extra_document_path, business_name, created_at, reviewed_at, reject_reason, user_id, profiles(full_name, phone, email, role)")
     .eq("status", status).order("created_at", { ascending: status === "pending" }).limit(100);
   const out = [];
+  const uids = [...new Set((data ?? []).map((r: any) => r.user_id))];
+  const { data: vas } = uids.length ? await admin.from("virtual_accounts").select("user_id, account_name, account_number").in("user_id", uids) : { data: [] as any[] };
+  const vaBy: Record<string, any> = {}; for (const v of vas ?? []) vaBy[v.user_id] = v;
   for (const r of data ?? []) {
     const sign = async (p: string | null) =>
       p ? (await admin.storage.from("kyc-docs").createSignedUrl(p, 600)).data?.signedUrl ?? null : null; // 10 min links
     out.push({
-      ...r, document_url: await sign(r.document_path), selfie_url: await sign(r.selfie_path), extra_url: await sign(r.extra_document_path),
+      ...r, bank_name: vaBy[r.user_id]?.account_name ?? null, bank_account: vaBy[r.user_id]?.account_number ?? null, document_url: await sign(r.document_path), selfie_url: await sign(r.selfie_path), extra_url: await sign(r.extra_document_path),
       document_number: await (async () => {
         const { data: full } = await admin.from("verification_requests").select("document_number_encrypted").eq("id", r.id).single();
         return full?.document_number_encrypted ? await decrypt(full.document_number_encrypted) : null;
@@ -2205,8 +2232,12 @@ adminRoutes.post("/admin/verifications/:id/review", async (c) => {
   }).eq("id", r.id);
   const biz = r.kind === "cac";
   if (b.approve) {
-    await admin.from("profiles").update(biz ? { business_verified: true, business_verified_at: now }
+    const { error: upErr } = await admin.from("profiles").update(biz ? { business_verified: true, business_verified_at: now, business_name: r.business_name ?? null, display_mode: "business" }
       : { verified: true, verified_kind: r.kind, verified_at: now }).eq("id", r.user_id);
+    if (upErr) {
+      await admin.from("verification_requests").update({ status: "pending", reviewed_at: null, reviewer_id: null }).eq("id", r.id);
+      throw new HttpError(409, /duplicate|unique/i.test(upErr.message) ? "That business name is already used by another account. Reject this one and tell the person." : upErr.message);
+    }
   }
   await notify(r.user_id, b.approve ? "verified" : "verification_rejected",
     b.approve ? (biz ? "Your business is verified" : "You are verified") : (biz ? "Business verification not approved" : "Verification not approved"),
@@ -2218,12 +2249,24 @@ adminRoutes.post("/admin/verifications/:id/review", async (c) => {
   return c.json({ ok: true });
 });
 
+adminRoutes.post("/admin/users/:id/set-name", async (c) => {
+  const role = need(c, "users");
+  const b = await parseBody(c, z.object({ full_name: z.string().min(2).max(120), reason: z.string().min(5).max(300) }));
+  const { data: old } = await admin.from("profiles").select("full_name").eq("id", c.req.param("id")).maybeSingle();
+  if (!old) throw new HttpError(404, "User not found");
+  const { error } = await admin.from("profiles").update({ full_name: b.full_name.trim() }).eq("id", c.req.param("id"));
+  if (error) throw new HttpError(400, error.message);
+  await admin.from("name_changes").insert({ user_id: c.req.param("id"), old_name: old.full_name, new_name: b.full_name.trim(), changed_by: c.get("uid") ?? null, reason: b.reason });
+  await audit(c.get("uid"), "admin.set_name", c.req.param("id"), { from: old.full_name, to: b.full_name.trim(), role, reason: b.reason });
+  return c.json({ ok: true });
+});
+
 adminRoutes.post("/admin/users/:id/revoke-verification", async (c) => {
   need(c, "verification");
   const { reason, track } = await parseBody(c, z.object({ reason: z.string().min(3).max(500), track: z.enum(["identity", "business"]).default("identity") }));
   const id = c.req.param("id");
   if (track === "business") {
-    await admin.from("profiles").update({ business_verified: false, business_verified_at: null }).eq("id", id);
+    await admin.from("profiles").update({ business_verified: false, business_verified_at: null, business_name: null, display_mode: "business" }).eq("id", id);
     await admin.from("verification_requests").update({ status: "revoked" }).eq("user_id", id).eq("status", "approved").eq("kind", "cac");
     // open food posts lose their "leave open" privilege: 8h countdown from now
     await admin.from("posts").update({ retention: "delete_24h", next_reminder_at: null, closes_at: new Date(Date.now() + 8 * 3600_000).toISOString(), expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(), warn4_sent: false, warn6_sent: false })
@@ -2233,7 +2276,7 @@ adminRoutes.post("/admin/users/:id/revoke-verification", async (c) => {
     return c.json({ ok: true });
   }
   // removing the blue tick also removes the gold one, because business verification depends on a verified identity
-  await admin.from("profiles").update({ verified: false, verified_kind: null, verified_at: null, business_verified: false, business_verified_at: null }).eq("id", id);
+  await admin.from("profiles").update({ verified: false, verified_kind: null, verified_at: null, business_verified: false, business_verified_at: null, business_name: null }).eq("id", id);
   await admin.from("verification_requests").update({ status: "revoked" }).eq("user_id", id).eq("status", "approved");
   // open food posts lose their "leave open" privilege: 8h countdown from now
   await admin.from("posts").update({ retention: "delete_24h", next_reminder_at: null, closes_at: new Date(Date.now() + 8 * 3600_000).toISOString(), expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(), warn4_sent: false, warn6_sent: false })
@@ -2374,7 +2417,7 @@ adminRoutes.post("/admin/users/:id/status", async (c) => {
 // give a blue (identity) or gold (business) tick directly, without waiting for the person to send documents
 adminRoutes.post("/admin/users/:id/verify", async (c) => {
   need(c, "verification");
-  const b = await parseBody(c, z.object({ track: z.enum(["identity", "business"]), reason: z.string().trim().min(3).max(300) }));
+  const b = await parseBody(c, z.object({ track: z.enum(["identity", "business"]), reason: z.string().trim().min(3).max(300), business_name: z.string().trim().min(2).max(80).optional() }));
   const id = c.req.param("id");
   const { data: t } = await admin.from("profiles").select("id, role, verified, business_verified").eq("id", id).maybeSingle();
   if (!t) throw new HttpError(404, "User not found");
@@ -2382,8 +2425,10 @@ adminRoutes.post("/admin/users/:id/verify", async (c) => {
   if (b.track === "business") {
     if (!["vendor", "rider", "artisan"].includes(String(t.role))) throw new HttpError(400, "The gold tick is only for kitchens, riders and artisans");
     // you are vouching for them, so the blue tick comes with it if they do not have it yet
-    await admin.from("profiles").update(t.verified ? { business_verified: true, business_verified_at: now }
-      : { business_verified: true, business_verified_at: now, verified: true, verified_kind: "admin", verified_at: now }).eq("id", id);
+    const extra = b.business_name ? { business_name: b.business_name, display_mode: "business" } : {};
+    const { error: gErr } = await admin.from("profiles").update(t.verified ? { business_verified: true, business_verified_at: now, ...extra }
+      : { business_verified: true, business_verified_at: now, verified: true, verified_kind: "admin", verified_at: now, ...extra }).eq("id", id);
+    if (gErr) throw new HttpError(409, /duplicate|unique/i.test(gErr.message) ? "That business name is already used by another account" : gErr.message);
   } else {
     await admin.from("profiles").update({ verified: true, verified_kind: "admin", verified_at: now }).eq("id", id);
   }
