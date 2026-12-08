@@ -59,7 +59,7 @@
         ['How do I add money to my wallet?', 'Go to Account, then Wallet, and tap Fund wallet. You pay securely through Squad and the money appears in your wallet when the payment is confirmed.']
       ] },
       { cat: 'Orders and food', items: [
-        ['How long does a food post stay open?', 'Food posts close to new orders 8 hours after they are posted and show a Closed label. They disappear 24 hours after posting. The time left is counting down on each post.'],
+        ['How long does a food post stay open?', 'Food posts close to new orders 8 hours after they are posted and show a Closed label. They leave the feed 24 hours after posting, and stay in My posts until day 30. The time left is counting down on each post.'],
         ['How do I track my order?', 'Open the order in Account, then My Orders. You see each step as the Partner updates it: accepted, preparing, ready and on the way.'],
         ['Who sets the delivery fee?', 'The Partner sets it on each post. Pickup-only posts have no delivery fee.'],
         ['My order never arrived. What do I do?', 'First check the order status in My Orders. If the Partner has not accepted within ' + e.accept_minutes + ' minutes, you are refunded automatically. Once accepted, an order that is late shows a notice, and you can message the Partner or open a dispute from Safety, then Escrow Disputes. Your money stays in escrow until the dispute is decided.'],
@@ -79,11 +79,12 @@
       ] },
       { cat: 'Verification and the blue tick', items: [
         ['How do I get verified?', 'Go to Account, then Get Verified. Individuals send their NIN. Registered businesses send their CAC certificate. Our team checks each request by hand.'],
-        ['What do I get when I am verified?', 'A blue tick (Verified user, ID check) gives you higher wallet limits. A gold tick (Verified business, CAC certificate) can also leave a food post open instead of having it removed after 8 hours.'],
+        ['What do I get when I am verified?', 'A blue tick (Verified user, ID check) gives you higher wallet limits. A gold tick (Verified business, CAC certificate) is for kitchens, riders and artisans and replaces the blue tick; kitchens with it can also leave a food post open. You need a dedicated account number before you can verify, because we match the bank-confirmed name with your ID.'],
+        ['Can I change my name?', 'Not after your dedicated account number is created. The bank confirms your name, and it stays fixed so it matches your ID. If the bank spelled it wrong, contact support.'],
         ['Do I have to be verified to sell?', 'No. Anyone can sell without verification. Riders can use the app unverified too. Verification builds trust and raises your limits.']
       ] },
       { cat: 'Posting, boosts and plans', items: [
-        ['What can I post?', 'Photos and written details only. Videos are not allowed. Every post is removed automatically after 30 days. You get a warning 3 days and 1 day before.'],
+        ['What can I post?', 'Photos and written details only. Videos are not allowed. Every post is removed automatically after 30 days. You get a warning 3 days and 1 day before, and you can renew a non-food post once.'],
         ['What are the plans?', 'Free: up to 5 active posts. Pro (' + naira(vt.pro) + ' a month): unlimited posts, advanced analytics and 50% off boosts. Premium (' + naira(vt.premium) + ' a month): everything in Pro plus reports, priority support and priority placement.'],
         ['How does boosting work?', 'A boost puts your post higher in the feed for a set time. ' + [['6', '6 hours'], ['12', '12 hours'], ['24', '24 hours'], ['72', '3 days']].filter(function (x) { return bp[x[0]]; }).map(function (x) { return x[1] + ': ' + naira(bp[x[0]]); }).join(', ') + '. You pay from your wallet.'],
         ['Can customers rate me?', 'Yes. After a completed order the customer leaves a star rating and a written comment. You can reply once to each review.']
