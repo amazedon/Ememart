@@ -3750,6 +3750,13 @@ textarea::placeholder {
   .va-consent{display:flex;gap:10px;align-items:flex-start;font-size:11px;line-height:1.5}
   .va-consent input{margin-top:2px;width:18px;height:18px;flex-shrink:0}
 </style>
+<style id="em-tap">
+/* bigger tap areas: invisible padding around small controls */
+[id^="ftab-"],.menu-sec-head,#voice-search-btn,.follow-pill,.like-main-btn{position:relative;min-height:40px;display:inline-flex;align-items:center}
+.menu-sec-head{display:flex}
+.follow-pill::after,.like-main-btn::after,#voice-search-btn::after,#feed-container button::after{content:"";position:absolute;inset:-8px -6px}
+#feed-container button{position:relative}
+</style>
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col pb-20">
 <script>
@@ -8162,7 +8169,7 @@ function buildListingCard(post){
     status = expired ? 'Closed' : soldOut ? 'Sold out' : open ? 'Open' : 'Closed';
   }
   const tick = (typeof vTicks==='function') ? vTicks(post.verified, post.businessVerified, 12) : '';
-  const meta = [post.location, post.ts ? (post.isFood && post.expiresAt ? '' : getTimeAgo(post.ts)) : '', post.demo ? 'Sample' : ''].filter(Boolean).join(' · ');
+  const meta = [post.location, post.ts ? (post.isFood && post.expiresAt ? '' : getTimeAgo(post.ts)) : '', post.demo ? 'Example post, not for sale' : ''].filter(Boolean).join(' · ');
   const photoIcon = isFood ? '🍲' : isRider ? '🏍️' : '🔧';
   const card = document.createElement('div');
   card.className = 'listing-card';
@@ -8191,7 +8198,8 @@ function renderFeed(){
 
   // sample posts (design preview only): kept in memory, never saved
   state.posts = state.posts.filter(p => !p.demo);
-  if(window.EMEMART_SHOW_DEMO && window.EMEMART_DEMO_POSTS) state.posts = state.posts.concat(window.EMEMART_DEMO_POSTS);
+  const _realCount = state.posts.filter(p => !p.removed && !p.expired).length;   // examples fade away once the feed has enough real posts
+  if(window.EMEMART_SHOW_DEMO && window.EMEMART_DEMO_POSTS && _realCount < 12) state.posts = state.posts.concat(window.EMEMART_DEMO_POSTS);
 
   const tab  = state.activeFeedTab || 'general';
   const search = (state.searchQuery || '').toLowerCase().trim();
@@ -10758,6 +10766,21 @@ function openKYCModal(kind){
 
 let _kycDocFile = null, _kycSelfieFile = null, _kycExtraFile = null;
 
+function paintDisplayMode(){
+  const s = state.session || {}, w = el('pm-display-wrap'); if(!w) return;
+  const on = !!(s.businessVerified && s.business_name);
+  w.classList.toggle('hidden', !on); if(!on) return;
+  const b = (s.display_mode || 'business') === 'business';
+  [['pm-dm-business', b], ['pm-dm-personal', !b]].forEach(([id, act]) => { const x = el(id); if(x){ x.style.borderColor = act ? '#f5b700' : ''; x.style.fontWeight = act ? '800' : ''; } });
+  el('pm-dm-business').textContent = s.business_name;
+  el('pm-dm-note').textContent = b ? 'Everyone sees "' + s.business_name + '". Your real name stays on orders and disputes.' : 'Everyone sees your personal name.';
+}
+async function setDisplayMode(mode){
+  const res = await callApi('POST', '/me/display-mode', { mode });
+  if(res && (res.ok || res.success)){ state.session.display_mode = mode; paintDisplayMode(); showPopupNotif('✅','Saved','Your public name is updated.'); }
+  else showPopupNotif('❌','Could not save', (res && res.message) || 'Try again.');
+}
+
 function kycKindChanged(){
   const k = el('kyc-kind').value;
   const L = {
@@ -10770,7 +10793,7 @@ function kycKindChanged(){
   el('kyc-number-label').textContent = L[0];
   el('kyc-number').placeholder = L[1];
   el('kyc-doc-label').textContent = L[2];
-  { const w = el('kyc-extra-wrap'); if(w) w.classList.toggle('hidden', k !== 'cac'); }
+  { const w = el('kyc-extra-wrap'); if(w) w.classList.toggle('hidden', k !== 'cac'); const bw = el('kyc-biz-wrap'); if(bw) bw.classList.toggle('hidden', k !== 'cac'); }
   { const t = el('kyc-track-note'); if(t) t.textContent = k === 'cac' ? 'Gold tick: Verified business. You need a verified identity (blue tick) first.' : 'Blue tick: Verified user.'; }
   kycRefreshBtn();
 }
@@ -10781,8 +10804,9 @@ function kycReady(){
 }
 function kycRefreshBtn(){
   const b = el('kyc-submit-btn'); if(!b) return;
-  const ok = kycReady(); b.disabled = !ok; b.style.opacity = ok ? '1' : '.45';
-  const h = el('kyc-hint'); if(h) h.textContent = ok ? '' : (el('kyc-kind').value === 'cac' && !(state.session && state.session.verified) ? 'Verify your identity first (choose NIN, voter\'s card, driver\'s licence or passport). Then you can verify your business.' : 'Enter your ID number and upload the required documents to continue.');
+  const noAcct = !(state.session && state.session.name_locked);
+  const ok = kycReady() && !noAcct; b.disabled = !ok; b.style.opacity = ok ? '1' : '.45';
+  const h = el('kyc-hint'); if(h) h.textContent = ok ? '' : noAcct ? 'Get your dedicated account number first (Fund wallet). The bank confirms your name there, and we match it with your ID.' : (el('kyc-kind').value === 'cac' && !(state.session && state.session.verified) ? 'Verify your identity first (choose NIN, voter\'s card, driver\'s licence or passport). Then you can verify your business.' : 'Enter your ID number and upload the required documents to continue.');
 }
 function kycPickDoc(e){
   _kycDocFile = e.target.files[0] || null;
@@ -10801,19 +10825,22 @@ function kycPickSelfie(e){
 
 async function submitKYC(){
   if(!state.session){ showPopupNotif('🔐','Sign In','Please sign in first.'); return; }
+  if(!(state.session && state.session.name_locked)){ showPopupNotif('🏦','Get your account number first','Open Fund wallet and create your dedicated account number. The bank confirms your name there, and we match it with the ID you submit.'); return; }
   const kind = el('kyc-kind').value;
   const number = el('kyc-number').value.trim();
   if(kind==='nin' && !/^\d{11}$/.test(number)){ showPopupNotif('⚠️','NIN','Enter your 11-digit NIN.'); return; }
   if(kind!=='nin' && number.length < 5){ showPopupNotif('⚠️','Number','Enter the full ID or registration number.'); return; }
   if(kind==='cac' && !(state.session && state.session.verified)){ showPopupNotif('⚠️','Verify yourself first','Business verification comes after identity verification. Verify with your NIN, voter\'s card, driver\'s licence or passport first.'); return; }
   if(!_kycDocFile){ showPopupNotif('⚠️','ID photo required','Upload a clear photo of your ID before you submit.'); return; }
+  const businessName = (el('kyc-bizname') && el('kyc-bizname').value || '').trim();
+  if(kind==='cac' && businessName.length < 2){ showPopupNotif('⚠️','Business name','Type your registered business name exactly as it is on your CAC certificate.'); return; }
   if(kind==='cac' && !_kycExtraFile){ showPopupNotif('⚠️','Status report needed','For a registered business, also upload your CAC Status Report or MEMART.'); return; }
   if(typeof window.submitVerification !== 'function'){ showPopupNotif('❌','Not ready','Verification is not connected yet.'); return; }
 
   const btn = el('kyc-submit-btn');
   if(btn){ btn.textContent = 'Submitting...'; btn.disabled = true; }
   try {
-    const res = await window.submitVerification({ kind, number, docFile: _kycDocFile, selfieFile: _kycSelfieFile, extraFile: _kycExtraFile });
+    const res = await window.submitVerification({ kind, number, docFile: _kycDocFile, selfieFile: _kycSelfieFile, extraFile: _kycExtraFile, businessName });
     if(res.success){
       if(kind !== 'cac') state.session.kycStatus = 'pending';
       syncAccountDisplay();
@@ -12035,6 +12062,7 @@ function openProfileModal(gate, after){
   { let nl = el('pm-name-lock'); if(!nl){ nl = document.createElement('p'); nl.id = 'pm-name-lock'; nl.className = 'text-[11px] text-gray-400'; nl.style.margin = '0'; el('pm-ln').closest('.flex.flex-col').parentElement.after(nl); }
     nl.textContent = s.name_locked ? 'Your name is verified with your BVN and cannot be changed.' : ''; nl.classList.toggle('hidden', !s.name_locked); }
   el('pm-biz').value = s.business || ''; el('pm-phone').value = s.phone || '';
+  paintDisplayMode();
   el('pm-town').value = s.town || ''; el('pm-lga').value = s.lga || ''; el('pm-state').value = s.state || '';
   const needRole = (s.role||'user') === 'user' && !window._pendingRole;
   el('pm-role-wrap').classList.toggle('hidden', !needRole);
@@ -15604,6 +15632,7 @@ function applyBalanceVisibility(){
         </label>
         <div id="kyc-doc-name" class="text-[10px] text-emerald-400 font-bold"></div>
       </div>
+      <div id="kyc-biz-wrap" class="flex flex-col gap-1 hidden"><label class="label-sm">Registered business name*</label><input type="text" id="kyc-bizname" class="inp" maxlength="80" placeholder="Exactly as written on your CAC certificate" oninput="kycRefreshBtn()"><span class="text-[10px] text-gray-500">After approval, the public sees this name instead of your personal name. You can switch back anytime.</span></div>
       <div id="kyc-extra-wrap" class="flex flex-col gap-1 hidden">
         <label class="label-sm">CAC Status Report or MEMART (required)</label>
         <label class="bg-gray-950 border border-gray-800 rounded-xl p-3 flex items-center gap-2 cursor-pointer hover:border-emerald-500 transition">
@@ -16167,7 +16196,7 @@ function applyBalanceVisibility(){
       <!-- 8-hour expiry warning for food -->
       <div id="preview-expiry-warning" class="hidden bg-amber-950/30 border border-amber-900/50 rounded-xl p-3 flex items-center gap-2 mb-3">
         <span class="text-lg">⏱️</span>
-        <div class="text-[10px] text-amber-300 leading-relaxed">This food post is <strong class="text-white">open for orders for 8 hours</strong> (we remind you at 4 and 2 hours left), then it shows Closed. It is removed 24 hours after posting, unless you have a Verified business (gold tick).</div>
+        <div class="text-[10px] text-amber-300 leading-relaxed">This food post is <strong class="text-white">open for orders for 8 hours</strong> (we remind you at 4 and 2 hours left), then it shows Closed. It leaves the feed 24 hours after posting (you still see it in My posts until day 30), unless you have a Verified business (gold tick).</div>
       </div>
 
     </div>
@@ -18820,6 +18849,9 @@ function verifyPinPress(digit){
       <div class="flex flex-col gap-1"><label class="label-sm">First name*</label><input id="pm-fn" class="inp" type="text" autocomplete="given-name"></div>
       <div class="flex flex-col gap-1"><label class="label-sm">Last name</label><input id="pm-ln" class="inp" type="text" autocomplete="family-name"></div>
     </div>
+    <div id="pm-display-wrap" class="hidden flex flex-col gap-1"><label class="label-sm">Name the public sees</label>
+      <div class="grid grid-cols-2 gap-2"><button type="button" id="pm-dm-business" class="inp" style="text-align:center" onclick="setDisplayMode('business')">Business name</button><button type="button" id="pm-dm-personal" class="inp" style="text-align:center" onclick="setDisplayMode('personal')">My name</button></div>
+      <span id="pm-dm-note" class="text-[10px] text-gray-500"></span></div>
     <div id="pm-biz-wrap" class="flex flex-col gap-1"><label class="label-sm">Business name*</label><input id="pm-biz" class="inp" type="text" placeholder="e.g. Mama Put Kitchen"></div>
     <div class="flex flex-col gap-1"><label class="label-sm">Email</label><input id="pm-email" class="inp" type="email" disabled style="opacity:.75"><span class="text-[10px] text-gray-500">This is your sign-in email. To change it, contact support from the Help Centre.</span></div>
     <div class="flex flex-col gap-1"><label class="label-sm">Phone</label><input id="pm-phone" class="inp" type="tel" autocomplete="tel"></div>
@@ -19820,12 +19852,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261205d"></script>
-<script src="backend.js?v=20261205d"></script>
-<script src="posts-live.js?v=20261205d"></script>
-<script src="orders-live.js?v=20261205d"></script>
-<script src="programs-live.js?v=20261205d"></script>
-<script src="partners-live.js?v=20261205d"></script>
-<script src="notifications-live.js?v=20261205d"></script>
-<script src="extras-live.js?v=20261205d"></script>
-<script src="support.js?v=20261205d"></script>
+<script src="rules.js?v=20261206b"></script>
+<script src="backend.js?v=20261206b"></script>
+<script src="posts-live.js?v=20261206b"></script>
+<script src="orders-live.js?v=20261206b"></script>
+<script src="programs-live.js?v=20261206b"></script>
+<script src="partners-live.js?v=20261206b"></script>
+<script src="notifications-live.js?v=20261206b"></script>
+<script src="extras-live.js?v=20261206b"></script>
+<script src="support.js?v=20261206b"></script>
