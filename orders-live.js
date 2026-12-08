@@ -148,7 +148,7 @@
         qty: o.quantity || 1, amount: o.amount_kobo / 100, deliveryFee: (o.delivery_fee_kobo || 0) / 100, total: total,
         note: esc(o.note || ''), escrow: true, status: localStatus(o), prepStatus: o.prep_status || 'placed', hasRider: !!o.rider_id, escrowFrozen: o.status === 'disputed',
         ts: new Date(o.created_at).getTime(), postId: post.id, foodName: esc(snap.title || post.foodName || ''),
-        vendorId: o.seller_id, vendorName: esc(o.seller_name || ''), serverStatus: o.status,
+        vendorId: o.seller_id, vendorName: esc((o.seller_name || '') + (o.seller_real_name ? ' (' + o.seller_real_name + ')' : '')), serverStatus: o.status,
         acceptBy: (!o.accepted_at && o.accept_by && o.status === 'held') ? new Date(o.accept_by).getTime() : 0,
         deliverBy: o.deliver_by ? new Date(o.deliver_by).getTime() : 0,
         autoReleaseAt: o.auto_release_at ? new Date(o.auto_release_at).getTime() : 0,
@@ -297,7 +297,7 @@
     return {
       orderId: o.id, sellerId: o.seller_id, buyerId: o.buyer_id, riderId: o.rider_id, tipKobo: Number(o.tip_kobo || 0), isFood: !!(snap.isFood || snap.type === 'food' || snap.is_food), currentStep: cur, timeline: tl, etaTime: cur === 'on_the_way' ? 'Arriving soon' : 'Updating live',
       riderName: o.rider_id ? 'Your rider' : (o.seller_name || 'Partner'), riderRating: '', distanceKm: '',
-      foodName: snap.title || 'Order', vendorName: o.seller_name || '', deliveryAddr: o.delivery_address || '', amount: (o.amount_kobo || 0) / 100
+      foodName: snap.title || 'Order', vendorName: (o.seller_name || '') + (o.seller_real_name ? ' (' + o.seller_real_name + ')' : ''), deliveryAddr: o.delivery_address || '', amount: (o.amount_kobo || 0) / 100
     };
   };
   // keep an open tracking window fresh
