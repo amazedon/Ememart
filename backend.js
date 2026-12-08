@@ -470,19 +470,40 @@
   };
 
   // ---- 5. restore the session when the page opens --------------------------------------------
+  // A phone closed for a day has an expired access token and often no network for the first seconds after opening.
+  // So the person is signed out only when Supabase says the login is truly invalid. A bad connection never logs anyone out.
+  let _restoreTries = 0;
   window.checkBackendSession = async function () {
+    let signedOutForReal = false, session = null;
     try {
-      const { data } = await sb.auth.getSession();
-      if (data && data.session) {
-        const sess = await buildSession();
-        if (sess) setSession(sess);
-      } else {
-        localStorage.removeItem('ememart_user');
-        state.session = null;
+      const r = await sb.auth.getSession();
+      session = r && r.data && r.data.session;
+      if (!session && r && r.error) {
+        const msg = String(r.error.message || '') + ' ' + String(r.error.name || '');
+        const network = /fetch|network|timeout|failed to|offline|Retryable/i.test(msg) || r.error.status === 0 || r.error.status >= 500;
+        signedOutForReal = !network;
+      } else if (!session) {
+        signedOutForReal = true;
       }
     } catch (e) { console.warn('Session restore failed:', e); }
+    if (session) {
+      try { const sess = await buildSession(); if (sess) setSession(sess); else retryRestore(); } catch (e) { retryRestore(); }
+    } else if (signedOutForReal) {
+      try { localStorage.removeItem('ememart_user'); } catch (e) {}
+      state.session = null;
+    } else {
+      retryRestore();   // connection problem: keep the saved login and try again shortly
+    }
     try { initPresenceSystem(); } catch (e) {}
   };
+  function retryRestore() {
+    if (_restoreTries >= 6) return;
+    _restoreTries++;
+    setTimeout(function () { window.checkBackendSession(); }, Math.min(1500 * _restoreTries, 8000));
+  }
+  window.addEventListener('online', function () { if (!state.session) { _restoreTries = 0; window.checkBackendSession(); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !state.session && localStorage.getItem('ememart_user')) { _restoreTries = 0; window.checkBackendSession(); } });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}   // ask the browser to keep the saved login
 
   sb.auth.onAuthStateChange(function (event) {
     if (event === 'SIGNED_OUT') { try { localStorage.removeItem('ememart_user'); } catch (e) {} }
