@@ -373,6 +373,7 @@ VIEWS.users = function () {
       main += (!u.verified ? btn('Verify user', 'data-vf="identity" ' + id) : '') + (canGold ? btn('Give gold tick', 'data-vf="business" ' + id, 'goldbtn') : '');
       var more = (money ? btn('Limits', 'data-lim="1" ' + id) + btn('Transactions', 'data-tx="1" data-id="' + esc(u.email || u.phone || u.full_name) + '"') : '')
         + btn('Correct name', 'data-nm="1" data-cur="' + esc(u.full_name) + '" ' + id)
+        + (u.business_verified ? btn('Set business name', 'data-bn="1" ' + id) : '')
         + btn('Change email', 'data-em="1" data-cur="' + esc(u.email) + '" ' + id)
         + (u.verified ? btn('Remove blue tick', 'data-rv="1" ' + id) : '') + (u.business_verified ? btn('Remove gold tick', 'data-rv="2" ' + id) : '');
       return '<div class="ucard' + (banned ? ' off' : '') + '">'
@@ -398,6 +399,11 @@ VIEWS.users = function () {
   $('view').onclick = async function (e) {
     var b = e.target.closest('button[data-id]'); if (!b) return;
     if (b.dataset.tx) { window._txq = b.dataset.id; return open('finance'); }
+    if (b.dataset.bn) {
+      var bnw = await ask('Reason (kept in the audit log):'); if (!bnw) return;
+      var bnx = await api('POST', '/admin/users/' + b.dataset.id + '/business-name', { reason: bnw });
+      if (!bnx._ok) return say(bnx._err); say('Business name set to ' + (bnx.business_name || 'their typed name') + '. They can choose it in Edit profile.'); return go();
+    }
     if (b.dataset.nm) {
       var nn = await ask('Correct name for this user (now: ' + b.dataset.cur + '). Only use when the bank name has a typo:'); if (!nn) return;
       var why3 = await ask('Reason (kept in the audit log):'); if (!why3) return;
@@ -419,9 +425,8 @@ VIEWS.users = function () {
     if (b.dataset.vf) {
       var vbiz = b.dataset.vf === 'business';
       var vwhy = await ask('Reason for giving the ' + (vbiz ? 'gold Verified business' : 'blue Verified user') + ' tick directly (kept in the audit log):'); if (!vwhy) return;
-      var vbn = vbiz ? await ask('Business name to show publicly (leave empty to keep their personal name):') : null;
-      var vx = await api('POST', '/admin/users/' + b.dataset.id + '/verify', { track: b.dataset.vf, reason: vwhy, business_name: vbn ? vbn.trim() : undefined });
-      if (!vx._ok) return say(vx._err); say('Done. The person has been notified.'); return go();
+      var vx = await api('POST', '/admin/users/' + b.dataset.id + '/verify', { track: b.dataset.vf, reason: vwhy });
+      if (!vx._ok) return say(vx._err); say(vbiz && vx.business_name ? 'Done. Public business name: ' + vx.business_name + '. The person has been notified.' : 'Done. The person has been notified.' + (vbiz ? ' They had not typed a business name, so they show their personal name.' : '')); return go();
     }
     if (b.dataset.lim) return limitsPanel(b.dataset.id);
     var act = b.dataset.s;
