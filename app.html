@@ -12073,10 +12073,11 @@ function openProfileModal(gate, after){
   _pmAfter = after || null;
   const parts = String(s.full_name || s.name || '').trim().split(/\s+/);
   el('pm-fn').value = parts.shift() || ''; el('pm-ln').value = parts.join(' ');
-  el('pm-fn').readOnly = !!s.name_locked; el('pm-ln').readOnly = !!s.name_locked;
-  el('pm-fn').style.opacity = el('pm-ln').style.opacity = s.name_locked ? '.65' : '';
+  { const nl2 = !!(s.name_locked || s.verified); el('pm-fn').readOnly = nl2; el('pm-ln').readOnly = nl2; }
+  { const bl = !!s.businessVerified || (s.business_edit_left !== null && s.business_edit_left !== undefined && s.business_edit_left <= 0); el('pm-biz').readOnly = bl; el('pm-biz').style.opacity = bl ? '.65' : ''; let bn = el('pm-biz-lock'); if(!bn){ bn = document.createElement('span'); bn.id = 'pm-biz-lock'; bn.className = 'text-[10px] text-gray-500'; el('pm-biz').parentElement.appendChild(bn); } bn.textContent = s.businessVerified ? 'Your business name is verified and cannot be changed.' : (bl ? 'You already used your one change. It unlocks after your business is verified again.' : (s.business_edit_left > 0 ? 'You changed role, so you can change this name once.' : '')); }
+  el('pm-fn').style.opacity = el('pm-ln').style.opacity = (s.name_locked || s.verified) ? '.65' : '';
   { let nl = el('pm-name-lock'); if(!nl){ nl = document.createElement('p'); nl.id = 'pm-name-lock'; nl.className = 'text-[11px] text-gray-400'; nl.style.margin = '0'; el('pm-ln').closest('.flex.flex-col').parentElement.after(nl); }
-    nl.textContent = s.name_locked ? 'Your name is verified with your BVN and cannot be changed.' : ''; nl.classList.toggle('hidden', !s.name_locked); }
+    nl.textContent = (s.name_locked || s.verified) ? 'Your verified name cannot be changed.' : ''; nl.classList.toggle('hidden', !(s.name_locked || s.verified)); }
   el('pm-biz').value = s.business || ''; el('pm-phone').value = s.phone || '';
   paintDisplayMode();
   el('pm-town').value = s.town || ''; el('pm-lga').value = s.lga || ''; el('pm-state').value = s.state || '';
@@ -19867,12 +19868,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261210a"></script>
-<script src="backend.js?v=20261210a"></script>
-<script src="posts-live.js?v=20261210a"></script>
-<script src="orders-live.js?v=20261210a"></script>
-<script src="programs-live.js?v=20261210a"></script>
-<script src="partners-live.js?v=20261210a"></script>
-<script src="notifications-live.js?v=20261210a"></script>
-<script src="extras-live.js?v=20261210a"></script>
-<script src="support.js?v=20261210a"></script>
+<script src="rules.js?v=20261210b"></script>
+<script src="backend.js?v=20261210b"></script>
+<script src="posts-live.js?v=20261210b"></script>
+<script src="orders-live.js?v=20261210b"></script>
+<script src="programs-live.js?v=20261210b"></script>
+<script src="partners-live.js?v=20261210b"></script>
+<script src="notifications-live.js?v=20261210b"></script>
+<script src="extras-live.js?v=20261210b"></script>
+<script src="support.js?v=20261210b"></script>
