@@ -557,6 +557,12 @@ me.get("/me", async (c) => {
     admin.from("role_applications").select("role").eq("user_id", p.id).eq("status", "pending").maybeSingle(),
     admin.from("virtual_accounts").select("user_id").eq("user_id", p.id).maybeSingle(),
   ]);
+  // older gold-tick accounts: use the business name they typed in their profile as the public business name
+  if (p.business_verified && !p.business_name && String(p.business ?? "").trim().length >= 2) {
+    const nm = String(p.business).trim();
+    const { error: bfErr } = await admin.from("profiles").update({ business_name: nm, display_mode: "business" }).eq("id", p.id).is("business_name", null);
+    if (!bfErr) { p.business_name = nm; p.display_mode = "business"; }
+  }
   const { pin_hash, pin_failed, pin_locked_until, ...safe } = p;
   return c.json({ name_locked: !!lockVa, profile: safe, has_pin: !!pin_hash, balance_kobo: wallet?.balance_kobo ?? 0, admin_role: adm?.role ?? null, pending_role: pend?.role ?? null });
 });
