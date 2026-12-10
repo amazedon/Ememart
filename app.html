@@ -10771,16 +10771,32 @@ function paintDisplayMode(){
   const on = !!(s.businessVerified && s.business_name);
   w.classList.toggle('hidden', !on); if(!on) return;
   const b = (s.display_mode || 'business') === 'business';
-  [['pm-dm-business', b], ['pm-dm-personal', !b]].forEach(([id, act]) => { const x = el(id); if(x){ x.style.borderColor = act ? '#f5b700' : ''; x.style.fontWeight = act ? '800' : ''; } });
-  el('pm-dm-business').textContent = s.business_name;
-  el('pm-dm-note').textContent = b ? 'Everyone sees "' + s.business_name + '". Your real name stays on orders and disputes.' : 'Everyone sees your personal name.';
+  el('pm-dm-current').textContent = b ? s.business_name : (s.name || s.full_name || 'My name');
+}
+function openNameChooser(){
+  const s = state.session || {}; if(!s.business_name) return;
+  const biz = (s.display_mode || 'business') === 'business';
+  const personal = s.name || s.full_name || 'My name';
+  let o = el('name-chooser'); if(o) o.remove();
+  o = document.createElement('div'); o.id = 'name-chooser';
+  o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.5);display:flex;align-items:flex-end';
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const row = (mode, title, sub, on) => '<button type="button" onclick="setDisplayMode(\'' + mode + '\')" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;border-radius:14px;border:2px solid ' + (on ? '#10b981' : '#e5e7eb') + ';background:#fff;margin-bottom:10px"><span style="flex:1"><span style="display:block;font-weight:800;font-size:16px;color:#111">' + esc(title) + '</span><span style="display:block;font-size:12px;color:#6b7280;margin-top:2px">' + sub + '</span></span><span style="width:46px;height:26px;border-radius:13px;background:' + (on ? '#10b981' : '#d1d5db') + ';position:relative;flex-shrink:0"><span style="position:absolute;top:3px;' + (on ? 'right:3px' : 'left:3px') + ';width:20px;height:20px;border-radius:50%;background:#fff"></span></span></button>';
+  o.innerHTML = '<div style="background:#fff;width:100%;border-radius:22px 22px 0 0;padding:20px 16px 28px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:18px;color:#111">Which name should people see?</b><button type="button" onclick="el(\'name-chooser\').remove()" style="font-size:22px;color:#111;padding:4px 8px">&times;</button></div><p style="font-size:12px;color:#6b7280;margin:0 0 14px">Choose one. Customers see it on your posts, chats and orders.</p>'
+    + row('business', s.business_name, 'Your business name', biz)
+    + row('personal', personal, 'Your own name', !biz)
+    + '<p style="font-size:11px;color:#6b7280;margin:4px 0 0">Your real name always stays on orders and disputes so buyers are protected.</p></div>';
+  o.addEventListener('click', e => { if(e.target === o) o.remove(); });
+  document.body.appendChild(o);
 }
 async function setDisplayMode(mode){
   const res = await callApi('POST', '/me/display-mode', { mode });
-  if(res && (res.ok || res.success)){ state.session.display_mode = mode; paintDisplayMode(); showPopupNotif('✅','Saved','Your public name is updated.'); }
-  else showPopupNotif('❌','Could not save', (res && res.message) || 'Try again.');
+  if(res && (res.ok || res.success)){
+    state.session.display_mode = mode; paintDisplayMode();
+    const o = el('name-chooser'); if(o) o.remove();
+    showPopupNotif('✅','Saved','People now see ' + (mode === 'business' ? state.session.business_name : (state.session.name || state.session.full_name || 'your name')) + '.');
+  } else showPopupNotif('❌','Could not save', (res && res.message) || 'Try again.');
 }
-
 function kycKindChanged(){
   const k = el('kyc-kind').value;
   const L = {
@@ -18849,9 +18865,8 @@ function verifyPinPress(digit){
       <div class="flex flex-col gap-1"><label class="label-sm">First name*</label><input id="pm-fn" class="inp" type="text" autocomplete="given-name"></div>
       <div class="flex flex-col gap-1"><label class="label-sm">Last name</label><input id="pm-ln" class="inp" type="text" autocomplete="family-name"></div>
     </div>
-    <div id="pm-display-wrap" class="hidden flex flex-col gap-1"><label class="label-sm">Name the public sees</label>
-      <div class="grid grid-cols-2 gap-2"><button type="button" id="pm-dm-business" class="inp" style="text-align:center" onclick="setDisplayMode('business')">Business name</button><button type="button" id="pm-dm-personal" class="inp" style="text-align:center" onclick="setDisplayMode('personal')">My name</button></div>
-      <span id="pm-dm-note" class="text-[10px] text-gray-500"></span></div>
+    <div id="pm-display-wrap" class="hidden flex flex-col gap-1"><label class="label-sm">Name shown to the public</label>
+      <button type="button" id="pm-dm-open" class="inp" onclick="openNameChooser()" style="display:flex;align-items:center;justify-content:space-between;text-align:left"><span id="pm-dm-current" style="font-weight:800"></span><span style="font-size:12px;opacity:.7">Change &rsaquo;</span></button></div>
     <div id="pm-biz-wrap" class="flex flex-col gap-1"><label class="label-sm">Business name*</label><input id="pm-biz" class="inp" type="text" placeholder="e.g. Mama Put Kitchen"></div>
     <div class="flex flex-col gap-1"><label class="label-sm">Email</label><input id="pm-email" class="inp" type="email" disabled style="opacity:.75"><span class="text-[10px] text-gray-500">This is your sign-in email. To change it, contact support from the Help Centre.</span></div>
     <div class="flex flex-col gap-1"><label class="label-sm">Phone</label><input id="pm-phone" class="inp" type="tel" autocomplete="tel"></div>
@@ -19852,12 +19867,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261206b"></script>
-<script src="backend.js?v=20261206b"></script>
-<script src="posts-live.js?v=20261206b"></script>
-<script src="orders-live.js?v=20261206b"></script>
-<script src="programs-live.js?v=20261206b"></script>
-<script src="partners-live.js?v=20261206b"></script>
-<script src="notifications-live.js?v=20261206b"></script>
-<script src="extras-live.js?v=20261206b"></script>
-<script src="support.js?v=20261206b"></script>
+<script src="rules.js?v=20261210a"></script>
+<script src="backend.js?v=20261210a"></script>
+<script src="posts-live.js?v=20261210a"></script>
+<script src="orders-live.js?v=20261210a"></script>
+<script src="programs-live.js?v=20261210a"></script>
+<script src="partners-live.js?v=20261210a"></script>
+<script src="notifications-live.js?v=20261210a"></script>
+<script src="extras-live.js?v=20261210a"></script>
+<script src="support.js?v=20261210a"></script>
