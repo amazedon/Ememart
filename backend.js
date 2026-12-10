@@ -209,7 +209,7 @@
       town: meta.town || '', lga: meta.lga || '', state: meta.state || '', business: p.business || meta.business || '',
       accountNum: 'EM-' + authUser.id.slice(0, 8).toUpperCase(),
       joinedTs: (p.created_at || authUser.created_at) ? new Date(p.created_at || authUser.created_at).getTime() : 0,
-      verified: !!p.verified, businessVerified: !!p.business_verified, vendorTier: p.tier || 'free', has_pin: !!me.has_pin, name_locked: !!me.name_locked, business_name: p.business_name || '', display_mode: p.display_mode || 'business', admin_role: me.admin_role || null,
+      verified: !!p.verified, businessVerified: !!p.business_verified, vendorTier: p.tier || 'free', has_pin: !!me.has_pin, name_locked: !!me.name_locked, business_name: p.business_name || '', business_edit_left: (p.business_edit_left === undefined ? null : p.business_edit_left), display_mode: p.display_mode || 'business', admin_role: me.admin_role || null,
       avatar: meta.avatar_url || meta.picture || null,
     };
   }
