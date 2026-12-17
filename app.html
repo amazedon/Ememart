@@ -6562,6 +6562,15 @@ async function toggleBioPref(kind){
     setBioPref(kind,false);
     showPopupNotif('✅', kind==='login' ? 'Sign-in fingerprint off' : 'Pay with fingerprint off', 'You will use your ' + (kind==='login' ? 'password.' : 'PIN.'));
   } else {
+    if(Bio.enabled()){
+      // already set up on this phone: still ask for the PIN before the switch turns on
+      if(!isPinSet()){ showPopupNotif('⚠️','Set a PIN first','Create your transaction PIN, then turn on fingerprint.'); refreshBioUi(); return; }
+      const pin2 = await uiPrompt('Enter your PIN to turn on fingerprint', {type:'password',numeric:true,maxLength:6,ok:'Continue'});
+      if(pin2 == null){ refreshBioUi(); return; }
+      if(!/^\d{4,6}$/.test(pin2)){ showPopupNotif('⚠️','PIN Required','Enter your 4 to 6 digit PIN.'); refreshBioUi(); return; }
+      const chk = await callApi('POST', '/me/bio/register-options', { pin: pin2 });   // the server checks the PIN; wrong PINs are counted
+      if(!chk || !chk.success){ showPopupNotif('❌','Wrong PIN', (chk && chk.message) || 'That PIN is not correct.'); refreshBioUi(); return; }
+    }
     if(!Bio.enabled()){
       let had = null; try{ had = localStorage.getItem('ememart_bio_'+other); }catch(e){}
       if(!(await bioEnrollFlow())){ refreshBioUi(); return; }
@@ -19938,12 +19947,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261217d"></script>
-<script src="backend.js?v=20261217d"></script>
-<script src="posts-live.js?v=20261217d"></script>
-<script src="orders-live.js?v=20261217d"></script>
-<script src="programs-live.js?v=20261217d"></script>
-<script src="partners-live.js?v=20261217d"></script>
-<script src="notifications-live.js?v=20261217d"></script>
-<script src="extras-live.js?v=20261217d"></script>
-<script src="support.js?v=20261217d"></script>
+<script src="rules.js?v=20261217e"></script>
+<script src="backend.js?v=20261217e"></script>
+<script src="posts-live.js?v=20261217e"></script>
+<script src="orders-live.js?v=20261217e"></script>
+<script src="programs-live.js?v=20261217e"></script>
+<script src="partners-live.js?v=20261217e"></script>
+<script src="notifications-live.js?v=20261217e"></script>
+<script src="extras-live.js?v=20261217e"></script>
+<script src="support.js?v=20261217e"></script>
