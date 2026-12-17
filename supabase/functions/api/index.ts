@@ -588,8 +588,17 @@ me.post("/me/profile", async (c) => {
   }
   const area = [b.town, b.lga, b.state].filter(Boolean).join(", ");
   const { data: lockVa } = await admin.from("virtual_accounts").select("user_id").eq("user_id", p.id).maybeSingle();
+  // business name: locked while gold. After a role change the person may rename it once; then it stays locked until verified again.
+  let bizValue: string | null = b.business || null, bizLeft: number | null | undefined = undefined;
+  if (p.business_verified) bizValue = p.business;
+  else if (p.business_edit_left !== null && p.business_edit_left !== undefined && (b.business || null) !== (p.business ?? null)) {
+    if (Number(p.business_edit_left) <= 0) { bizValue = p.business; }
+    else bizLeft = Number(p.business_edit_left) - 1;
+  }
   const { error } = await admin.from("profiles").update({
-    full_name: lockVa ? p.full_name : b.full_name, business: b.business || null, phone, area: area || null,
+    ...(bizLeft !== undefined ? { business_edit_left: bizLeft } : {}),
+    // a verified person keeps the verified name; a verified business keeps its business name
+    full_name: (lockVa || p.verified) ? p.full_name : b.full_name, business: bizValue, phone, area: area || null,
   }).eq("id", p.id);
   if (error) {
     if ((error as { code?: string }).code === "23505") throw new HttpError(409, "That phone number is already used by another account.");
@@ -773,7 +782,7 @@ me.post("/me/role", async (c) => {
   const { data: adm } = await admin.from("admin_users").select("user_id").eq("user_id", p.id).maybeSingle();
   if (adm) throw new HttpError(409, "Admin accounts cannot switch type");
   if ((p.role_changes ?? 0) === 0) {
-    await admin.from("profiles").update({ role: b.role, role_changes: 1 }).eq("id", p.id);
+    await admin.from("profiles").update({ role: b.role, role_changes: 1, ...(p.business_verified ? { business_verified: false, business_verified_at: null, business_name: null, business_edit_left: 1 } : {}) }).eq("id", p.id);
     return c.json({ approved: true, role: b.role });
   }
   const { data: open } = await admin.from("role_applications").select("id").eq("user_id", p.id).eq("status", "pending").maybeSingle();
@@ -852,6 +861,12 @@ me.get("/verification", async (c) => {
 me.post("/notifications/read-all", async (c) => {
   await admin.from("notifications").update({ read_at: new Date().toISOString() })
     .eq("user_id", c.get("uid")).is("read_at", null);
+  return c.json({ ok: true });
+});
+
+// Clear all: removes this person's notifications for real (they do not come back on another phone)
+me.post("/notifications/clear", async (c) => {
+  await admin.from("notifications").delete().eq("user_id", c.get("uid"));
   return c.json({ ok: true });
 });
 
@@ -2238,7 +2253,7 @@ adminRoutes.post("/admin/verifications/:id/review", async (c) => {
   }).eq("id", r.id);
   const biz = r.kind === "cac";
   if (b.approve) {
-    const { error: upErr } = await admin.from("profiles").update(biz ? { business_verified: true, business_verified_at: now, business_name: r.business_name ?? null, display_mode: "business" }
+    const { error: upErr } = await admin.from("profiles").update(biz ? { business_verified: true, business_verified_at: now, business_edit_left: null, business_name: r.business_name ?? null, display_mode: "business" }
       : { verified: true, verified_kind: r.kind, verified_at: now }).eq("id", r.user_id);
     if (upErr) {
       await admin.from("verification_requests").update({ status: "pending", reviewed_at: null, reviewer_id: null }).eq("id", r.id);
@@ -2319,7 +2334,11 @@ adminRoutes.post("/admin/role-applications/:id/review", async (c) => {
   const { data: a } = await admin.from("role_applications").select("*").eq("id", c.req.param("id")).maybeSingle();
   if (!a || a.status !== "pending") throw new HttpError(404, "No pending application");
   await admin.from("role_applications").update({ status: b.approve ? "approved" : "rejected", reviewer_id: c.get("uid"), reviewed_at: new Date().toISOString(), reject_reason: b.reason ?? null }).eq("id", a.id);
-  if (b.approve) await admin.from("profiles").update({ role: a.role, role_changes: 2 }).eq("id", a.user_id);
+  if (b.approve) {
+    // a new role means a new business: the gold tick ends, and the person may rename the business once until it is verified again
+    const { data: was } = await admin.from("profiles").select("business_verified").eq("id", a.user_id).maybeSingle();
+    await admin.from("profiles").update({ role: a.role, role_changes: 2, ...(was?.business_verified ? { business_verified: false, business_verified_at: null, business_name: null, business_edit_left: 1 } : {}) }).eq("id", a.user_id);
+  }
   await notify(a.user_id, "role_application", b.approve ? "Application approved" : "Application declined", b.approve ? `You are now a ${a.role}.` : (b.reason ?? ""), {});
   await audit(c.get("uid"), "role_application.review", a.id, { approve: b.approve });
   return c.json({ ok: true });
@@ -2448,7 +2467,7 @@ adminRoutes.post("/admin/users/:id/verify", async (c) => {
     // you are vouching for them, so the blue tick comes with it if they do not have it yet
     // the name the person typed in their own profile becomes the public business name (unless you type another)
     const bname = (b.business_name || String(t.business ?? "")).trim();
-    const extra = bname.length >= 2 ? { business_name: bname, display_mode: "business" } : {};
+    const extra = { business_edit_left: null, ...(bname.length >= 2 ? { business_name: bname, display_mode: "business" } : {}) };
     const { error: gErr } = await admin.from("profiles").update(t.verified ? { business_verified: true, business_verified_at: now, ...extra }
       : { business_verified: true, business_verified_at: now, verified: true, verified_kind: "admin", verified_at: now, ...extra }).eq("id", id);
     if (gErr) throw new HttpError(409, /duplicate|unique/i.test(gErr.message) ? "That business name is already used by another account" : gErr.message);
