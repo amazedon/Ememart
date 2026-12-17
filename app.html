@@ -19535,6 +19535,17 @@ window.EMEMART_SHOW_DEMO = true;
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', sync); else sync();
 })();
 </script>
+<script>
+/* "Clear all" also deletes the notifications on the server, so they stay cleared after a reload or on another phone. */
+window.addEventListener('load', function(){ setTimeout(function(){
+  var orig = window.clearNotifs; if(typeof orig !== 'function' || orig._serverClear) return;
+  window.clearNotifs = function(){
+    try{ orig.apply(this, arguments); }catch(e){}
+    try{ if(state.session && typeof callApi === 'function') callApi('POST', '/notifications/clear', {}); }catch(e){}
+  };
+  window.clearNotifs._serverClear = true;
+}, 1800); });
+</script>
 </body>
 </html>
 
@@ -19924,12 +19935,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261217b"></script>
-<script src="backend.js?v=20261217b"></script>
-<script src="posts-live.js?v=20261217b"></script>
-<script src="orders-live.js?v=20261217b"></script>
-<script src="programs-live.js?v=20261217b"></script>
-<script src="partners-live.js?v=20261217b"></script>
-<script src="notifications-live.js?v=20261217b"></script>
-<script src="extras-live.js?v=20261217b"></script>
-<script src="support.js?v=20261217b"></script>
+<script src="rules.js?v=20261217c"></script>
+<script src="backend.js?v=20261217c"></script>
+<script src="posts-live.js?v=20261217c"></script>
+<script src="orders-live.js?v=20261217c"></script>
+<script src="programs-live.js?v=20261217c"></script>
+<script src="partners-live.js?v=20261217c"></script>
+<script src="notifications-live.js?v=20261217c"></script>
+<script src="extras-live.js?v=20261217c"></script>
+<script src="support.js?v=20261217c"></script>
