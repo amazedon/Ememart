@@ -6527,6 +6527,7 @@ async function refreshBioUi(){
   const tv = document.getElementById('acc-biolock-val'); if(tv) tv.textContent = BIO_DELAY_LABELS[bioDelay()] || 'Immediately';
 }
 async function handleBioLogin(){
+  if(!window.Bio){ showPopupNotif('ℹ️','Fingerprint','Fingerprint sign-in is available once you are online. Close the app and open it again.'); return; }
   const btn = document.getElementById('bio-login-btn');
   if(btn) btn.disabled = true;
   try {
@@ -6588,6 +6589,7 @@ function openAutoLockSheet(){
   document.body.appendChild(o);
 }
 async function withdrawWithBio(){
+  if(!window.Bio){ showPopupNotif('ℹ️','Fingerprint','Use your PIN instead.'); return; }
   const r = await Bio.confirm();
   if(!r.success){ if(!r.cancelled) showPopupNotif('❌','Fingerprint', r.message || 'Use your PIN instead.'); return; }
   window._bioPayload = r.bio;
@@ -15036,6 +15038,7 @@ async function syncPushRow(){
   else { st.textContent='Off on this device. Turn on to get order and payment alerts.'; }
 }
 async function togglePushSetting(){
+  if(typeof window.pushState!=='function'){ showPopupNotif('ℹ️','Notifications','Sign in first to turn on alerts.'); return; }
   const b=el('acc-push-btn'); if(b) b.disabled=true;
   const cur=await window.pushState();
   const r = cur==='on' ? await window.turnPushOff() : await window.turnPushOn();
@@ -19935,12 +19938,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261217c"></script>
-<script src="backend.js?v=20261217c"></script>
-<script src="posts-live.js?v=20261217c"></script>
-<script src="orders-live.js?v=20261217c"></script>
-<script src="programs-live.js?v=20261217c"></script>
-<script src="partners-live.js?v=20261217c"></script>
-<script src="notifications-live.js?v=20261217c"></script>
-<script src="extras-live.js?v=20261217c"></script>
-<script src="support.js?v=20261217c"></script>
+<script src="rules.js?v=20261217d"></script>
+<script src="backend.js?v=20261217d"></script>
+<script src="posts-live.js?v=20261217d"></script>
+<script src="orders-live.js?v=20261217d"></script>
+<script src="programs-live.js?v=20261217d"></script>
+<script src="partners-live.js?v=20261217d"></script>
+<script src="notifications-live.js?v=20261217d"></script>
+<script src="extras-live.js?v=20261217d"></script>
+<script src="support.js?v=20261217d"></script>
