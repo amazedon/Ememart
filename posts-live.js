@@ -289,7 +289,9 @@
     try { renderFeed(); } catch (e) {}
   }
   window.toggleFollowUser = async function (userId) {
-    var u = me(); if (!u || !isUuid(userId) || userId === u.id) return;
+    var u = me(); if (!u) return false;
+    if (userId === u.id) return false;
+    if (!isUuid(userId)) { toast('ℹ️', 'Example post', 'This is a sample post, so it cannot be followed. You can follow real sellers, riders and artisans.'); return false; }
     var cur = followIds(), on = cur.indexOf(userId) >= 0;
     var next = on ? cur.filter(function (x) { return x !== userId; }) : cur.concat(userId);
     try { localStorage.setItem('ememart_following', JSON.stringify(next)); } catch (e) {}
@@ -301,7 +303,9 @@
       u.following = cur;
       try { emRepaintFollow(userId); } catch (e) {}
       toast('❌', 'Not saved', 'Could not update your follows. Please try again.');
+      return false;
     }
+    return true;
   };
   setInterval(function () { if (!document.hidden && me()) loadFollows(); }, 120000);
   window.addEventListener('load', function () { setTimeout(loadFollows, 1500); });
