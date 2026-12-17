@@ -8102,8 +8102,13 @@ function buildPartnerSections(tab){
   if(tab === 'following'){
     const ids = Array.from(new Set([...(state.session?.following || []), ...(typeof getFollowedUserIds === 'function' ? getFollowedUserIds() : [])]));
     const list = collectPartners().filter(x => ids.includes(x.id));
+    const bar = document.createElement('button'); bar.type = 'button';
+    bar.className = 'w-full flex items-center justify-between rounded-2xl border border-emerald-700 bg-emerald-950/30 px-4 py-3 text-left';
+    bar.setAttribute('onclick', 'openFollowingList()');
+    bar.innerHTML = '<span class="text-sm font-black text-emerald-400">People I follow (' + ids.length + ')</span><span class="text-xs text-emerald-400">See all &rsaquo;</span>';
+    out.appendChild(bar);
     if(list.length) out.appendChild(partnerRowEl('Partners you follow', list, `${list.length} followed`));
-    return out.children.length ? out : null;
+    return out;
   }
   if(tab === 'nearby'){
     const list = collectPartners().sort((a,b) => (a.close - b.close) || (b.stats.avg - a.stats.avg)).slice(0,12);
@@ -10568,9 +10573,39 @@ function emRepaintFollow(userId){
   });
   const vp = el('vp-save-btn'); if(vp && vp.dataset.uid === userId){ vp.textContent = on ? 'Following' : 'Follow'; vp.classList.toggle('active', on); }
 }
+
+// People I follow: one list with Unfollow
+async function openFollowingList(){
+  const ids = Array.from(new Set([...(state.session?.following || []), ...getFollowedUserIds()]));
+  let o = document.getElementById('following-sheet'); if(o) o.remove();
+  o = document.createElement('div'); o.id = 'following-sheet';
+  o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end';
+  o.innerHTML = '<div style="background:#fff;width:100%;max-height:80vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px 28px;color:#111"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:18px">People I follow</b><button type="button" onclick="document.getElementById(\'following-sheet\').remove()" style="font-size:24px;padding:4px 10px">&times;</button></div><div id="following-rows" style="color:#6b7280;font-size:13px">Loading...</div></div>';
+  o.addEventListener('click', e => { if(e.target === o) o.remove(); });
+  document.body.appendChild(o);
+  const rows = document.getElementById('following-rows');
+  if(!ids.length){ rows.innerHTML = 'You are not following anyone yet. Tap Follow on a seller, rider or artisan post.'; return; }
+  const names = {};
+  try{
+    if(window.sb){ const r = await window.sb.from('public_profiles').select('id, full_name, role, avatar_url').in('id', ids); (r.data || []).forEach(p => names[p.id] = p); }
+  }catch(e){}
+  (state.posts || []).forEach(p => { if(p.authorId && !names[p.authorId]) names[p.authorId] = { id: p.authorId, full_name: p.authorName || p.vendorName || 'Seller', role: p.authorRole }; });
+  const esc2 = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const roleName = { vendor:'Store', rider:'Rider', artisan:'Artisan' };
+  rows.innerHTML = ids.map(id => { const p = names[id] || {}; const nm = p.full_name || 'Ememart user';
+    return '<div data-frow="' + esc2(id) + '" style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #eee"><span style="width:40px;height:40px;border-radius:50%;background:#065f46;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800">' + esc2(nm.slice(0,2).toUpperCase()) + '</span><span style="flex:1"><b style="display:block;color:#111;font-size:15px">' + esc2(nm) + '</b><span style="font-size:12px;color:#6b7280">' + esc2(roleName[p.role] || '') + '</span></span><button type="button" onclick="unfollowFromList(\'' + esc2(id) + '\')" style="border:1px solid #d1d5db;border-radius:999px;padding:8px 14px;font-size:12px;font-weight:700;color:#111">Unfollow</button></div>'; }).join('');
+}
+async function unfollowFromList(id){
+  const ok = await toggleFollowUser(id); if(ok === false) return;
+  const row = document.querySelector('[data-frow="' + id + '"]'); if(row) row.remove();
+  emRepaintFollow(id);
+  if(!document.querySelector('[data-frow]')){ const r = document.getElementById('following-rows'); if(r) r.textContent = 'You are not following anyone yet.'; }
+  if(state.feedTab === 'following' && typeof renderFeed === 'function') renderFeed();
+}
 async function emFollowClick(userId){
   if(!state.session){ showPopupNotif('🔐','Sign In','Sign in to follow people and see their posts under Follows.'); return; }
-  await toggleFollowUser(userId);
+  const ok = await toggleFollowUser(userId);
+  if(ok === false) return;   // example post or a save problem: the reason was already shown
   emRepaintFollow(userId);
   const on = getFollowedUserIds().includes(userId);
   showPopupNotif(on ? '✅' : '👋', on ? 'Following' : 'Unfollowed', on ? 'Their posts now show under Follows.' : 'Removed from Follows.');
@@ -19867,12 +19902,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261210c"></script>
-<script src="backend.js?v=20261210c"></script>
-<script src="posts-live.js?v=20261210c"></script>
-<script src="orders-live.js?v=20261210c"></script>
-<script src="programs-live.js?v=20261210c"></script>
-<script src="partners-live.js?v=20261210c"></script>
-<script src="notifications-live.js?v=20261210c"></script>
-<script src="extras-live.js?v=20261210c"></script>
-<script src="support.js?v=20261210c"></script>
+<script src="rules.js?v=20261217a"></script>
+<script src="backend.js?v=20261217a"></script>
+<script src="posts-live.js?v=20261217a"></script>
+<script src="orders-live.js?v=20261217a"></script>
+<script src="programs-live.js?v=20261217a"></script>
+<script src="partners-live.js?v=20261217a"></script>
+<script src="notifications-live.js?v=20261217a"></script>
+<script src="extras-live.js?v=20261217a"></script>
+<script src="support.js?v=20261217a"></script>
