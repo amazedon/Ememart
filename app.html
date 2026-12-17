@@ -3755,6 +3755,7 @@ textarea::placeholder {
 [id^="ftab-"],.menu-sec-head,.follow-pill,.like-main-btn{position:relative;min-height:40px;display:inline-flex;align-items:center}
 .menu-sec-head{display:flex}
 .follow-pill::after,.like-main-btn::after,#voice-search-btn::after{content:"";position:absolute;inset:-8px -6px}
+.underline{text-decoration:underline}.text-\[12px\]{font-size:12px}.flex-\[2\]{flex:2 2 0%}.bg-gray-800\/60{background-color:rgba(31,41,55,.6)}.pr-9{padding-right:2.25rem}.top-1\.5{top:.375rem}.right-1\.5{right:.375rem}.bg-indigo-950\/40{background-color:rgba(30,27,75,.4)}.leading-snug{line-height:1.375}.border-emerald-700\/60{border-color:rgba(4,120,87,.6)}.col-span-2{grid-column:span 2/span 2}.items-stretch{align-items:stretch}.text-emerald-600{color:#059669}
 </style>
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col pb-20">
@@ -4867,7 +4868,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       </div>
       <label class="relative inline-flex items-center cursor-pointer">
         <input type="checkbox" id="low-balance-alert-toggle" checked class="sr-only peer" onchange="toggleLowBalanceAlert(this.checked)">
-        <div class="w-10 h-6 bg-gray-700 peer-focus:ring-2 peer-focus:ring-emerald-500 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        <span class="sw em-sw" role="switch" aria-checked="false"></span>
       </label>
     </div>
     <!-- First deposit bonus info -->
@@ -5193,23 +5194,23 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between">
           <div><div class="text-xs font-bold text-white">Order Updates</div><div class="text-[9px] text-gray-500">Status changes for your orders</div></div>
-          <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-pref-orders" checked class="sr-only peer"><div class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div></label>
+          <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-pref-orders" checked class="sr-only peer"><span class="sw em-sw" role="switch" aria-checked="false"></span></label>
         </div>
         <div class="flex items-center justify-between">
           <div><div class="text-xs font-bold text-white">Messages</div><div class="text-[9px] text-gray-500">New chat messages</div></div>
-          <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-pref-messages" checked class="sr-only peer"><div class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div></label>
+          <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-pref-messages" checked class="sr-only peer"><span class="sw em-sw" role="switch" aria-checked="false"></span></label>
         </div>
         <div class="flex items-center justify-between">
           <div><div class="text-xs font-bold text-white">Post Expiry</div><div class="text-[9px] text-gray-500">When your food listing is expiring</div></div>
-          <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-pref-expiry" checked class="sr-only peer"><div class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div></label>
+          <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-pref-expiry" checked class="sr-only peer"><span class="sw em-sw" role="switch" aria-checked="false"></span></label>
         </div>
         <div class="flex items-center justify-between">
           <div><div class="text-xs font-bold text-white">Store Promos</div><div class="text-[9px] text-gray-500">Flash sales and store discounts</div></div>
-          <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-pref-promos" checked class="sr-only peer"><div class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div></label>
+          <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-pref-promos" checked class="sr-only peer"><span class="sw em-sw" role="switch" aria-checked="false"></span></label>
         </div>
         <div class="flex items-center justify-between">
           <div><div class="text-xs font-bold text-white">🔊 Sound Effects</div><div class="text-[9px] text-gray-500">Play sound on new notifications</div></div>
-          <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-sound-toggle" class="sr-only peer" onchange="toggleNotifSound(this.checked)"><div class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div></label>
+          <label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="notif-sound-toggle" class="sr-only peer" onchange="toggleNotifSound(this.checked)"><span class="sw em-sw" role="switch" aria-checked="false"></span></label>
         </div>
       </div>
       <div class="border-t border-gray-800 pt-3 mt-1 flex flex-col gap-2">
@@ -5279,7 +5280,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
           <span id="rider-online-label" class="text-[10px] font-black text-red-400">OFFLINE</span>
           <div class="relative">
             <input type="checkbox" id="rider-online-toggle" class="sr-only peer" onchange="toggleRiderOnline(this.checked)">
-            <div class="w-11 h-6 bg-gray-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[\'\'] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+            <span class="sw em-sw" role="switch" aria-checked="false"></span>
           </div>
         </label>
       </div>
@@ -15214,7 +15215,7 @@ function applyBalanceVisibility(){
       </div>
       <label class="relative inline-flex items-center flex-shrink-0 pointer-events-none">
         <input type="checkbox" id="order-escrow-toggle" class="sr-only peer" checked disabled>
-        <div class="w-10 h-6 bg-gray-700 peer-focus:ring-2 peer-focus:ring-emerald-500 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        <span class="sw em-sw" role="switch" aria-checked="false"></span>
       </label>
     </div>
 
@@ -19513,6 +19514,27 @@ window.EMEMART_SHOW_DEMO = true;
   setH();
 })();
 </script>
+<script>
+/* Every on/off switch uses the same look as Dark mode (.sw). The hidden checkbox keeps the real value. */
+(function(){
+  function sync(){
+    document.querySelectorAll('.em-sw').forEach(function(sw){
+      var inp = sw.parentElement && sw.parentElement.querySelector('input[type=checkbox]'); if(!inp) return;
+      sw.setAttribute('aria-checked', inp.checked ? 'true' : 'false');
+      if(inp.disabled) sw.setAttribute('aria-disabled','true'); else sw.removeAttribute('aria-disabled');
+    });
+  }
+  document.addEventListener('click', function(e){
+    var sw = e.target.closest && e.target.closest('.em-sw'); if(!sw) return;
+    if(sw.closest('label')) { setTimeout(sync, 0); return; }   // the label already toggles the checkbox
+    var inp = sw.parentElement.querySelector('input[type=checkbox]'); if(inp && !inp.disabled){ inp.click(); }
+    setTimeout(sync, 0);
+  }, true);
+  document.addEventListener('change', sync, true);
+  setInterval(sync, 400);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', sync); else sync();
+})();
+</script>
 </body>
 </html>
 
@@ -19902,12 +19924,12 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261217a"></script>
-<script src="backend.js?v=20261217a"></script>
-<script src="posts-live.js?v=20261217a"></script>
-<script src="orders-live.js?v=20261217a"></script>
-<script src="programs-live.js?v=20261217a"></script>
-<script src="partners-live.js?v=20261217a"></script>
-<script src="notifications-live.js?v=20261217a"></script>
-<script src="extras-live.js?v=20261217a"></script>
-<script src="support.js?v=20261217a"></script>
+<script src="rules.js?v=20261217b"></script>
+<script src="backend.js?v=20261217b"></script>
+<script src="posts-live.js?v=20261217b"></script>
+<script src="orders-live.js?v=20261217b"></script>
+<script src="programs-live.js?v=20261217b"></script>
+<script src="partners-live.js?v=20261217b"></script>
+<script src="notifications-live.js?v=20261217b"></script>
+<script src="extras-live.js?v=20261217b"></script>
+<script src="support.js?v=20261217b"></script>
