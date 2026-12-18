@@ -11718,7 +11718,7 @@ async function openWithdrawHistory(){
   const meta = { pending:['Processing','text-amber-400 bg-amber-950/30 border-amber-900/50'], success:['Paid','text-emerald-400 bg-emerald-950/30 border-emerald-900/50'], failed:['Failed, money returned','text-red-400 bg-red-950/30 border-red-900/50'] };
   box.innerHTML = list.map(w => { const m = meta[w.status] || meta.pending;
     return `<div class="bg-gray-950 border border-gray-800 rounded-xl p-3 flex items-center justify-between gap-3">
-      <div class="min-w-0"><div class="text-xs font-black text-white" data-noicon>${pdEsc(w.bank_name)} ${pdEsc(w.account_number)}</div>
+      <div class="min-w-0"><div class="text-xs font-black text-white" data-noicon>${pdEsc(w.account_name || '')}${w.kind==='transfer' ? ' <span class="text-[9px] text-amber-400">Transfer</span>' : ''}</div><div class="text-[10px] text-gray-400" data-noicon>${pdEsc(w.bank_name)} ${pdEsc(w.account_number)}${w.remark ? ' · ' + pdEsc(w.remark) : ''}</div>
       <div class="text-[10px] text-gray-500">${new Date(w.created_at).toLocaleString('en-NG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div>
       <div class="text-right flex-shrink-0"><div class="text-sm font-black text-white mono">₦${Math.round(w.amount_kobo/100).toLocaleString('en-NG')}</div>
       <span class="text-[9px] font-black px-1.5 py-0.5 rounded-lg border ${m[1]}">${m[0]}</span>
@@ -19947,12 +19947,13 @@ function requirePin(action, callback){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="rules.js?v=20261217e"></script>
-<script src="backend.js?v=20261217e"></script>
-<script src="posts-live.js?v=20261217e"></script>
-<script src="orders-live.js?v=20261217e"></script>
-<script src="programs-live.js?v=20261217e"></script>
-<script src="partners-live.js?v=20261217e"></script>
-<script src="notifications-live.js?v=20261217e"></script>
-<script src="extras-live.js?v=20261217e"></script>
-<script src="support.js?v=20261217e"></script>
+<script src="rules.js?v=20261217f"></script>
+<script src="backend.js?v=20261217f"></script>
+<script src="posts-live.js?v=20261217f"></script>
+<script src="orders-live.js?v=20261217f"></script>
+<script src="bank-transfer.js?v=20261217f"></script>
+<script src="programs-live.js?v=20261217f"></script>
+<script src="partners-live.js?v=20261217f"></script>
+<script src="notifications-live.js?v=20261217f"></script>
+<script src="extras-live.js?v=20261217f"></script>
+<script src="support.js?v=20261217f"></script>
