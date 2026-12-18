@@ -1451,9 +1451,24 @@ wallet.post("/wallet/fund", async (c) => {
 wallet.get("/wallet/banks", (c) => c.json({ banks: BANKS }));
 wallet.get("/wallet/withdrawals", async (c) => {
   const p = c.get("profile");
-  const { data } = await admin.from("withdrawals").select("id, amount_kobo, bank_code, account_number, account_name, status, created_at").eq("user_id", p.id).order("created_at", { ascending: false }).limit(50);
+  const { data } = await admin.from("withdrawals").select("id, amount_kobo, bank_code, account_number, account_name, status, created_at, kind, remark").eq("user_id", p.id).order("created_at", { ascending: false }).limit(100);
   const bank = new Map(BANKS.map((b: any) => [b.code, b.name]));
   return c.json({ withdrawals: (data ?? []).map((w: any) => ({ ...w, bank_name: bank.get(w.bank_code) ?? "Bank", account_number: "******" + String(w.account_number).slice(-4) })) });
+});
+
+// ---------- saved bank recipients ("Recents" on the transfer screen) ----------
+wallet.get("/wallet/recipients", async (c) => {
+  const p = c.get("profile");
+  const { data } = await admin.from("bank_recipients").select("id, bank_code, account_number, account_name, nickname, uses, last_used_at").eq("user_id", p.id).order("last_used_at", { ascending: false }).limit(500);
+  const bank = new Map(BANKS.map((b: any) => [b.code, b.name]));
+  let mine: string | null = null;
+  try { mine = (await nameToMatch(p))?.name ?? null; } catch { mine = null; }
+  return c.json({ recipients: (data ?? []).map((r: any) => ({ ...r, bank_name: bank.get(r.bank_code) ?? "Bank", own: mine ? namesMatch(r.account_name, mine) : false })) });
+});
+wallet.delete("/wallet/recipients/:id", async (c) => {
+  const p = c.get("profile");
+  await admin.from("bank_recipients").delete().eq("id", c.req.param("id")).eq("user_id", p.id);
+  return c.json({ ok: true });
 });
 
 // ---------- name match: money may only be withdrawn to an account in the user's own (verified) name ----------
@@ -1504,6 +1519,7 @@ wallet.post("/wallet/withdraw", async (c) => {
   const b = await parseBody(c, z.object({
     amount_kobo: z.number().int().min(1), bank_code: z.string().regex(/^\d{6}$/),
     account_number: z.string().regex(/^\d{10}$/), pin: pinSchema.optional(), bio: bioSchema.optional(),
+    remark: z.string().trim().max(60).optional(),
   }));
   await assertPinCooldown(p);
   const rules = await getRules();
@@ -1521,15 +1537,23 @@ wallet.post("/wallet/withdraw", async (c) => {
     throw new HttpError(400, "Could not verify that bank account. Check the bank and account number.");
   }
   const expected = await nameToMatch(p);
+  // An account in your own name is a withdrawal. Any other account is a transfer to another person, which needs a verified (BVN) name on your wallet.
+  let kind: "withdraw" | "transfer" = "withdraw";
   if (expected && !namesMatch(accountName, expected.name)) {
-    await audit(p.id, "wallet.withdraw_name_mismatch", p.id, { bank_code: b.bank_code, verified_name: expected.verified });
-    throw new HttpError(400, `The name on that account (${accountName}) does not match your ${expected.verified ? "verified " : ""}name. You can only withdraw to an account in your own name. Your money was not touched.`);
+    let cfgT = { enabled: true };
+    try { cfgT = { ...cfgT, ...(await getSetting("bank_transfer_to_others")) }; } catch { /* not created: allowed */ }
+    if (!cfgT.enabled) {
+      await audit(p.id, "wallet.withdraw_name_mismatch", p.id, { bank_code: b.bank_code, verified_name: expected.verified });
+      throw new HttpError(400, `The name on that account (${accountName}) does not match your ${expected.verified ? "verified " : ""}name. You can only withdraw to an account in your own name. Your money was not touched.`);
+    }
+    if (!expected.verified) throw new HttpError(403, "To send money to another person's bank account, first get your dedicated account number in Fund wallet. It verifies your name with your BVN. Your money was not touched.");
+    kind = "transfer";
   }
 
   const { data: wd, error: wdErr } = await admin.from("withdrawals").insert({
     user_id: p.id, amount_kobo: b.amount_kobo, bank_code: b.bank_code,
     account_number: b.account_number, account_name: accountName,
-    squad_fee_kobo: fees.squad, platform_fee_kobo: fees.own,
+    squad_fee_kobo: fees.squad, platform_fee_kobo: fees.own, kind, remark: b.remark || null,
   }).select("id").single();
   if (wdErr) throw new HttpError(500, wdErr.message);
 
@@ -1586,9 +1610,15 @@ wallet.post("/wallet/withdraw", async (c) => {
   const bankLabel = `${BANKS.find((x) => x.code === b.bank_code)?.name ?? "Bank"} ******${b.account_number.slice(-4)}`;
   if (status === "success") await queueEmail(p.id, "withdrawal", { amount: money(b.amount_kobo), bank: bankLabel });
   if (status === "failed") await queueEmail(p.id, "withdrawal_failed", { amount: money(b.amount_kobo), bank: bankLabel });
-  await audit(p.id, "wallet.withdraw", wd.id, { status, amount: b.amount_kobo });
+  await audit(p.id, "wallet.withdraw", wd.id, { status, amount: b.amount_kobo, kind });
+  if (status !== "failed") {
+    // remember this account so it shows under "Recents" next time
+    const { data: rc } = await admin.from("bank_recipients").select("id, uses").eq("user_id", p.id).eq("bank_code", b.bank_code).eq("account_number", b.account_number).maybeSingle();
+    if (rc) await admin.from("bank_recipients").update({ account_name: accountName, uses: (rc.uses ?? 0) + 1, last_used_at: new Date().toISOString() }).eq("id", rc.id);
+    else await admin.from("bank_recipients").insert({ user_id: p.id, bank_code: b.bank_code, account_number: b.account_number, account_name: accountName });
+  }
   if (status === "failed") throw new HttpError(502, "Transfer failed. Your money was returned to your wallet.");
-  return c.json({ id: wd.id, status, fee_kobo: fees.total, received_kobo: b.amount_kobo, charged_kobo: b.amount_kobo + fees.total });
+  return c.json({ id: wd.id, status, kind, account_name: accountName, fee_kobo: fees.total, received_kobo: b.amount_kobo, charged_kobo: b.amount_kobo + fees.total });
 });
 
 export const orders = newRouter();
