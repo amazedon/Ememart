@@ -256,6 +256,7 @@
     document.body.style.overflow = 'hidden';
     step1();
     loadBanks(); loadRecipients();
+    try { if (window.Bio && Bio.enabled() && bioPref('pay')) Bio.prefetch('confirm'); } catch (e) {}   // the fingerprint challenge is ready before you tap
   };
   // the Withdraw buttons open this screen
   window.openWithdrawModal = window.openBankTransfer;
