@@ -199,6 +199,7 @@
     if (!address) { toast('⚠️', 'Address Required', 'Please enter your delivery address.'); E('order-address').classList.add('error'); return; }
     E('order-address').classList.remove('error');
     if (window._hireMode && (E('order-note').value || '').trim().length < 5) { toast('⚠️', 'Describe the job', 'Tell them what needs to be done, so they can accept.'); return; }
+    var zone = null; try { if (window.ensureZoneUI) window.ensureZoneUI(post); var zs = (post.deliveryZones || []); if (zs.length && !/pickup only|i come to you/i.test(post.deliveryMethod || '')) { zone = window.chosenZone(post); if (!zone) { toast('⚠️', 'Choose delivery area', 'Pick where we should deliver, so the fee is right.'); return; } } } catch (e) {}
     var pin = (E('order-pin') || {}).value || '';
     var bioP = window._bioPayload; window._bioPayload = null;
     if (!bioP && !/^\d{4}$/.test(pin)) { toast('⚠️', 'PIN Required', 'Enter your 4-digit PIN or use your fingerprint.'); return; }
@@ -206,7 +207,7 @@
     if (btn) { btn.disabled = true; btn.textContent = 'Placing order...'; }
     var r = await api('POST', '/orders', {
       post_id: post.id, quantity: _activeOrderQty, pin: bioP ? undefined : pin, bio: bioP || undefined, delivery_fee_kobo: Math.round((window.postDeliveryFee ? window.postDeliveryFee(post) : 0) * 100),
-      address: address, note: E('order-note').value.trim() || undefined,
+      address: address, delivery_zone: zone ? zone.area : undefined, note: E('order-note').value.trim() || undefined,
       group_id: (window._activeGroup && window._activeGroup.postId === post.id) ? window._activeGroup.id : undefined,
     });
     if (btn) { btn.disabled = false; btn.textContent = label; }
