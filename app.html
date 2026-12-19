@@ -4629,8 +4629,9 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
             </select>
           </div>
           <div id="pf-tags-wrap" class="flex flex-col gap-1">
-            <label class="label-sm">Tags / keywords</label>
-            <input type="text" id="pf-tags" placeholder="spicy, party, cheap" class="inp">
+            <label class="label-sm">Extra search words (optional)</label>
+            <input type="text" id="pf-tags" placeholder="e.g. party, spicy, cheap" class="inp">
+            <div class="text-[10px] text-gray-500">Words people may type to find this post. They are not shown to buyers, so skip it if your description already says it.</div>
           </div>
         </div>
       </section>
@@ -4643,9 +4644,11 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
           <input type="text" id="food-extras" placeholder="Fried plantain, coleslaw and grilled chicken" class="inp">
         </div>
         <div class="bg-gray-950 p-2.5 border border-gray-800 rounded-xl flex flex-col gap-2">
-          <label class="label-sm">Ingredients (for allergies and preferences)</label>
+          <label class="label-sm">Spices &amp; ingredients used</label>
+          <div class="text-[10px] text-gray-500 -mt-1">Tap everything you cooked with. Buyers see this list, so people with allergies can order safely. Not on the list? Type it below and tap +.</div>
+          <div id="ing-browse" class="flex flex-col gap-2"></div>
           <div class="relative">
-            <input type="text" id="ing-search" oninput="searchIngredients(this.value)" placeholder="Search ingredients (e.g. Pepper, Peanut)" class="inp text-xs pr-10">
+            <input type="text" id="ing-search" oninput="searchIngredients(this.value)" placeholder="Search or type your own (e.g. Ugba, Peanut)" class="inp text-xs pr-10">
             <button type="button" onclick="addCustomIng()" class="absolute right-2 top-1/2 -translate-y-1/2 bg-gray-800 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold">+</button>
           </div>
           <div id="ing-dropdown" class="hidden max-h-32 overflow-y-auto bg-gray-900 border border-gray-800 rounded-xl mt-1 text-xs"></div>
@@ -4711,7 +4714,13 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div class="flex flex-col gap-1"><label class="label-sm">Delivery time</label><input type="text" id="pf-delivery-time" placeholder="e.g. 30-45 minutes" class="inp"></div>
-          <div class="flex flex-col gap-1"><label class="label-sm">Delivery fee (₦)</label><input type="number" id="pf-delivery-fee" placeholder="e.g. 500" class="inp"></div>
+        </div>
+        <div id="pf-zones-wrap" class="flex flex-col gap-2">
+          <label class="label-sm">Where do you deliver, and for how much?</label>
+          <div class="text-[10px] text-gray-500 -mt-1">Add each place you deliver to and its fee. The buyer picks their area and pays that fee. Type 0 for free delivery to an area.</div>
+          <div id="pf-zones" class="flex flex-col gap-2"></div>
+          <button type="button" onclick="addZoneRow()" class="btn-sm-outline w-full">+ Add a delivery area</button>
+          <input type="hidden" id="pf-delivery-fee">
         </div>
         <div id="pf-stock-wrap" class="flex flex-col gap-1"><label class="label-sm">Stock / quantity left</label><input type="text" id="pf-stock" placeholder="e.g. 12 units" class="inp"></div>
       </section>
@@ -8501,6 +8510,7 @@ function postDeliveryFee(post){
   // Pickup-only posts never have one. The server works out the same number itself, so it cannot be changed from the phone.
   if(!post) return 0;
   if(/pickup only|i come to you/i.test(post.deliveryMethod||'')) return 0;
+  if(postZones(post).length){ const z = window.chosenZone(post); return z ? Math.round(z.fee) : 0; }
   const f = Number(post.deliveryFee);
   return (post.deliveryFee!==undefined && post.deliveryFee!=='' && isFinite(f) && f>0) ? Math.round(f) : 0;
 }
@@ -8508,6 +8518,7 @@ window.postDeliveryFee=postDeliveryFee;
 function updateOrderTotal(){
   const post = state.posts.find(p => p.id === _activeOrderPostId);
   if(!post || !state.session) return;
+  try{ ensureZoneUI(post); }catch(e){}
   const unitPrice = post.isFood ? (post.flashSale ? post.flashPrice : post.price) : (Number(post.bizPrice) || post.price || 0);
   const delivery = post.isFood ? postDeliveryFee(post) : 0;
   const total = (unitPrice * _activeOrderQty) + delivery;
@@ -11465,6 +11476,7 @@ function collectPostExtras(){
   put('deliveryMethod', v('pf-delivery-method'));
   put('deliveryTime', v('pf-delivery-time'));
   put('deliveryFee', v('pf-delivery-fee'));
+  { const z = collectZones(); if(z.length) out.deliveryZones = z; }
   put('stockNote', v('pf-stock'));
   put('serviceLocation', v('pf-service-loc'));
   put('duration', v('pf-duration'));
@@ -11486,10 +11498,56 @@ function collectPostExtras(){
   return out;
 }
 
+function addZoneRow(area, fee){
+  const w = el('pf-zones'); if(!w) return;
+  if(w.children.length >= 15){ showPopupNotif('⚠️','Limit reached','You can add up to 15 areas.'); return; }
+  const r = document.createElement('div'); r.className = 'flex gap-2 items-center zone-row';
+  r.innerHTML = '<input type="text" class="inp text-xs zn-area" maxlength="60" placeholder="Area e.g. Nnewi Town" style="flex:1.6;min-width:0"><input type="number" inputmode="numeric" min="0" class="inp text-xs zn-fee" placeholder="₦ fee" style="flex:1;min-width:0"><button type="button" aria-label="Remove area" class="text-gray-500 font-black px-2" onclick="this.parentNode.remove()">✕</button>';
+  if(area) r.querySelector('.zn-area').value = area; if(fee !== undefined) r.querySelector('.zn-fee').value = fee;
+  w.appendChild(r);
+}
+function collectZones(){
+  const out = [], seen = new Set();
+  document.querySelectorAll('#pf-zones .zone-row').forEach(r => {
+    const a = r.querySelector('.zn-area').value.trim(), f = r.querySelector('.zn-fee').value;
+    if(!a || f === '') return;
+    const n = Math.round(Number(f)); if(!isFinite(n) || n < 0 || n > 20000) return;
+    const k = a.toLowerCase(); if(seen.has(k)) return; seen.add(k);
+    out.push({ area: a.slice(0,60), fee: n });
+  });
+  return out;
+}
+// buyer side: the delivery fee is the fee of the area the buyer picks
+function postZones(post){ return (post && Array.isArray(post.deliveryZones)) ? post.deliveryZones.filter(z => z && z.area) : []; }
+window.chosenZone = function(post){
+  const z = postZones(post); if(!z.length) return null;
+  const sel = el('order-zone'); const v = sel ? sel.value : '';
+  return z.find(x => x.area === v) || null;
+};
+function ensureZoneUI(post){
+  let wrap = el('order-zone-wrap');
+  const z = postZones(post);
+  const pickup = post && /pickup only|i come to you/i.test(post.deliveryMethod||'');
+  if(!wrap){
+    const a = el('order-address'); if(!a) return;
+    wrap = document.createElement('div'); wrap.id = 'order-zone-wrap'; wrap.className = 'flex flex-col gap-1';
+    wrap.innerHTML = '<label class="label-sm">Delivery area*</label><select id="order-zone" class="inp" onchange="updateOrderTotal()"></select>';
+    a.closest('.flex.flex-col').parentNode.insertBefore(wrap, a.closest('.flex.flex-col'));
+  }
+  if(!z.length || pickup){ wrap.classList.add('hidden'); return; }
+  wrap.classList.remove('hidden');
+  const sel = el('order-zone');
+  if(sel.dataset.post !== String(post.id)){
+    sel.dataset.post = String(post.id);
+    sel.innerHTML = '<option value="">Choose your area</option>' + z.map(x => '<option value="'+String(x.area).replace(/"/g,'&quot;')+'">'+String(x.area).replace(/</g,'&lt;')+' — '+(x.fee>0?'₦'+Number(x.fee).toLocaleString():'Free')+'</option>').join('');
+  }
+}
+window.ensureZoneUI = ensureZoneUI;
 function resetPostExtras(){
   ['pf-price-type','pf-subcat','pf-condition','pf-tags','pf-avail-status','pf-delivery-method','pf-delivery-time','pf-delivery-fee','pf-stock','pf-service-loc','pf-duration','pf-experience','pf-materials','pf-vehicle','pf-route','food-extras','food-qty','biz-price','biz-avail','post-flash-price'].forEach(id => { const e = el(id); if(e) e.value = ''; });
   document.querySelectorAll('#pf-svcloc button').forEach(b => b.classList.remove('on'));
   const rows = el('pf-custom-rows'); if(rows) rows.innerHTML = '';
+  { const z = el('pf-zones'); if(z) z.innerHTML = ''; }
   ['post-flash-sale'].forEach(id => { const e = el(id); if(e) e.checked = false; });
   { const e = el('post-escrow'); if(e) e.checked = true; }
   el('flash-price-wrapper')?.classList.add('hidden');
@@ -11529,7 +11587,7 @@ function pdLabelFromKey(k){ return k.replace(/([A-Z])/g,' $1').replace(/[_-]+/g,
 
 const PD_FOOD_CATS = { rice:'Rice', soups:'Soups & Stews', snacks:'Snacks & Pastries', drinks:'Drinks & Juices', grills:'Grills & Suya', swallow:'Swallow', desserts:'Desserts & Ice cream' };
 const PD_BIZ_TYPES = { artisan:'Artisan / Handyman', rider:'Dispatch / Logistics', freelancer:'Freelancer', shop:'Shop / Retailer' };
-const PD_KNOWN = new Set(['id','authorId','authorName','authorRole','authorVerified','text','image','images','imageFallback','likes','comments','reviews','reactions','ts','updatedAt','type','isFood','businessCategory','foodName','foodExtras','foodCategory','ingredients','price','originalPrice','flashSale','flashPrice','qty','bizServiceName','bizType','bizPrice','bizAvail','escrow','location','town','lga','state','mapX','mapY','retention','expiresAt','deleteAt','openSince','nextReminderAt','reminderStage','expired','boostedUntil','isBooking','bookingMeta','demo','tags','customFields','priceType','subCategory','condition','availStatus','deliveryMethod','deliveryTime','deliveryFee','stockNote','serviceLocation','duration','experience','materials','vehicle','route','pinned','category']);
+const PD_KNOWN = new Set(['deliveryZones','id','authorId','authorName','authorRole','authorVerified','text','image','images','imageFallback','likes','comments','reviews','reactions','ts','updatedAt','type','isFood','businessCategory','foodName','foodExtras','foodCategory','ingredients','price','originalPrice','flashSale','flashPrice','qty','bizServiceName','bizType','bizPrice','bizAvail','escrow','location','town','lga','state','mapX','mapY','retention','expiresAt','deleteAt','openSince','nextReminderAt','reminderStage','expired','boostedUntil','isBooking','bookingMeta','demo','tags','customFields','priceType','subCategory','condition','availStatus','deliveryMethod','deliveryTime','deliveryFee','stockNote','serviceLocation','duration','experience','materials','vehicle','route','pinned','category']);
 
 function buildPostDetailSections(post, ctx){
   const S = { basic:[], delivery:[], more:[] };
@@ -11570,6 +11628,7 @@ function buildPostDetailSections(post, ctx){
   add('delivery','Delivery time', post.deliveryTime);
   if(post.deliveryFee !== undefined && post.deliveryFee !== '') add('delivery','Delivery fee', Number(post.deliveryFee) === 0 ? 'Free' : pdMoney(post.deliveryFee));
   if(isFood && post.qty > 0 && !expired && !soldOut) add('delivery','Portions left', post.qty);
+  if(Array.isArray(post.deliveryZones) && post.deliveryZones.length) add('delivery','Delivery areas', post.deliveryZones.map(z => z.area + ' — ' + (z.fee > 0 ? pdMoney(z.fee) : 'Free')), { wide:true, chips:true });
   add('delivery','Stock left', post.stockNote);
   if(isFood && post.expiresAt) add('delivery', expired ? 'Ended' : 'Offer ends', pdDate(post.expiresAt));
   if(post.flashSale && post.flashPrice) add('delivery','Flash sale', pdMoney(post.flashPrice) + ' (was ' + pdMoney(post.price) + ')');
@@ -19600,6 +19659,38 @@ document.addEventListener('click',function(e){var d=document.getElementById('sea
   document.addEventListener('contextmenu',function(e){if(onSecret())e.preventDefault();});
 })();
 </script>
+
+<style>
+#ing-browse details{border:1px solid #1f2937;border-radius:14px;background:#0b1220}
+#ing-browse summary{list-style:none;cursor:pointer;padding:10px 12px;font-size:11px;font-weight:800;color:#e5e7eb;display:flex;justify-content:space-between;align-items:center}
+#ing-browse summary::-webkit-details-marker{display:none}
+#ing-browse summary span.n{color:#10b981;font-size:10px}
+#ing-browse .grp{display:flex;flex-wrap:wrap;gap:6px;padding:2px 10px 12px}
+#ing-browse .ib{border:1px solid #243044;background:#111827;color:#cbd5e1;border-radius:999px;padding:6px 11px;font-size:11px;font-weight:600;cursor:pointer}
+#ing-browse .ib.on{background:#065f46;border-color:#10b981;color:#fff}
+body.light #ing-browse details{background:#fff;border-color:#e2e8f0}body.light #ing-browse summary{color:#0f172a}
+body.light #ing-browse .ib{background:#f1f5f9;border-color:#cbd5e1;color:#334155}body.light #ing-browse .ib.on{background:#10b981;color:#fff;border-color:#059669}
+</style>
+<script>
+(function(){
+var GROUPS=[
+['Local spices &amp; seasoning',['Iru (Locust Beans)','Ogiri (Fermented Seeds)','Ogiri Igbo','Dawadawa','Ehuru (Calabash Nutmeg)','Uda (Negro Pepper)','Uziza Seed','Prekese (Aidan Fruit)','Ofo','Achi','Ogbono (Wild Mango Seed)','Egusi (Melon Seed)','Alligator Pepper (Atare)','Grains of Selim','Fenugreek (Hulba)','Sesame Seed (Beni Seed)','Suya Spice (Yaji)','Kilishi Spice','Banga Spice','Ukpaka (Oil Bean)','Okpei','Cloves (Kanafuru)','African Nutmeg','Crayfish (Ground)','Dried Pepper (Ground)','Cameroon Pepper','Scotch Bonnet (Rodo)','Tatashe (Red Bell Pepper)','Ginger (Fresh)','Ginger (Dried/Powder)','Garlic (Fresh)','Onion','Scent Leaf (Nchanwu)','Uziza Leaf','Utazi Leaf']],
+['Sealed seasoning &amp; packs',['Maggi Cubes','Knorr Cubes','Royco','Onga','Curry Powder','Thyme','Mixed Spice','All-purpose Seasoning','Jollof Seasoning','Chicken Seasoning','Beef Seasoning','Fish Seasoning','Garlic Powder','Ginger Powder','Onion Powder','Paprika','Black Pepper (Ground)','White Pepper','Cayenne Pepper','Chili Flakes','Oregano','Rosemary','Basil','Parsley','Bay Leaf','Cinnamon','Nutmeg','Turmeric','Cumin','Coriander','Salt','Sugar','Soy Sauce','Vinegar','Coconut Milk','Baking Powder']],
+['Oils &amp; bases',['Palm Oil','Groundnut Oil','Vegetable Oil','Olive Oil','Butter','Margarine','Tomato Paste','Tomato Puree','Tomato (Fresh)','Red Onion','Shallots','Spring Onion','Stock (Chicken)','Stock (Beef)','Stock (Fish)','Groundnut Paste','Peanut']]
+];
+function esc(t){return String(t).replace(/'/g,"&#39;");}
+function build(){var w=document.getElementById('ing-browse');if(!w)return;
+ if(!w.dataset.built){w.dataset.built=1;var h='';GROUPS.forEach(function(g,i){h+='<details'+(i===0?' open':'')+'><summary>'+g[0]+'<span class="n" data-g="'+i+'"></span></summary><div class="grp">'+g[1].map(function(x){return '<button type="button" class="ib" data-v="'+esc(x)+'">'+x+'</button>';}).join('')+'</div></details>';});w.innerHTML=h;
+  w.addEventListener('click',function(e){var b=e.target.closest('.ib');if(!b)return;var v=b.getAttribute('data-v').replace(/&#39;/g,"'");var S=state.selectedIngredients;S.has(v)?S.delete(v):S.add(v);renderIngChips();});}
+ refresh();}
+function refresh(){var w=document.getElementById('ing-browse');if(!w||!w.dataset.built)return;var S=state.selectedIngredients;
+ w.querySelectorAll('.ib').forEach(function(b){b.classList.toggle('on',S.has(b.getAttribute('data-v').replace(/&#39;/g,"'")));});
+ w.querySelectorAll('summary .n').forEach(function(n,i){var c=0;GROUPS[i][1].forEach(function(x){if(S.has(x))c++;});n.textContent=c?c+' picked':'';});}
+var _r=window.renderIngChips;window.renderIngChips=function(){_r.apply(this,arguments);refresh();};
+var _rm=window.removeIng;window.removeIng=function(){_rm.apply(this,arguments);};
+document.addEventListener('DOMContentLoaded',build);setTimeout(build,800);setInterval(refresh,1500);
+})();
+</script>
 </body>
 </html>
 
@@ -19994,6 +20085,7 @@ function requirePin(action, callback){
 <script src="posts-live.js?v=20261217f"></script>
 <script src="orders-live.js?v=20261217f"></script>
 <script src="bank-transfer.js?v=20261219a"></script>
+<script src="taxi.js?v=20261219a"></script>
 <script src="programs-live.js?v=20261217f"></script>
 <script src="partners-live.js?v=20261217f"></script>
 <script src="notifications-live.js?v=20261217f"></script>
