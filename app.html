@@ -4315,10 +4315,10 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
     <div class="flex flex-col gap-1">
       <label class="label-sm">Location Scope</label>
       <div class="flex gap-1.5 overflow-x-auto pb-0.5" style="scrollbar-width:none;">
-        <button onclick="setSearchScope('town')" id="scope-town" class="filter-pill active flex-shrink-0"><svg width="14" height="16" viewBox="0 0 44 52" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;flex-shrink:0"><ellipse cx="22" cy="48" rx="12" ry="4" fill="#4A90D9" opacity="0.7"/><path d="M22 2C13.163 2 6 9.163 6 18c0 11.25 16 32 16 32S38 29.25 38 18C38 9.163 30.837 2 22 2z" fill="#E8534A"/><circle cx="22" cy="18" r="7" fill="white"/></svg> My Town</button>
+        <button onclick="setSearchScope('town')" id="scope-town" class="filter-pill flex-shrink-0"><svg width="14" height="16" viewBox="0 0 44 52" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;flex-shrink:0"><ellipse cx="22" cy="48" rx="12" ry="4" fill="#4A90D9" opacity="0.7"/><path d="M22 2C13.163 2 6 9.163 6 18c0 11.25 16 32 16 32S38 29.25 38 18C38 9.163 30.837 2 22 2z" fill="#E8534A"/><circle cx="22" cy="18" r="7" fill="white"/></svg> My Town</button>
         <button onclick="setSearchScope('lga')" id="scope-lga" class="filter-pill flex-shrink-0">🏘️ My LGA</button>
         <button onclick="setSearchScope('state')" id="scope-state" class="filter-pill flex-shrink-0">🗺️ My State</button>
-        <button onclick="setSearchScope('all')" id="scope-all" class="filter-pill flex-shrink-0">🌍 All Nigeria</button>
+        <button onclick="setSearchScope('all')" id="scope-all" class="filter-pill active flex-shrink-0">🌍 All Nigeria</button>
       </div>
     </div>
     <!-- Price range -->
@@ -4359,6 +4359,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       <div class="cat-card" id="cat-grills" onclick="setCategoryFilter('grills')"><span class="label">Grills</span></div>
       <div class="cat-card" id="cat-snacks" onclick="setCategoryFilter('snacks')"><span class="label">Snacks</span></div>
       <div class="cat-card" id="cat-drinks" onclick="setCategoryFilter('drinks')"><span class="label">Drinks</span></div>
+      <div class="cat-card" id="cat-desserts" onclick="setCategoryFilter('desserts')"><span class="label">Desserts</span></div>
       <div class="cat-card" id="cat-soups" onclick="setCategoryFilter('soups')"><span class="label">Soups</span></div>
     </div>
   </div>
@@ -4580,6 +4581,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
               <option value="grills">Grills</option>
               <option value="suya">Suya</option>
               <option value="swallow">Swallow</option>
+              <option value="desserts">Desserts & Ice cream</option>
             </select>
           </div>
         </div>
@@ -7946,7 +7948,9 @@ function matchesFoodCat(p, cat){
   if(!(p.isFood || p.businessCategory === 'food')) return false;
   if(p.foodCategory === cat) return true;
   const hay = ((p.foodName||'') + ' ' + (p.text||'')).toLowerCase();
-  return cat === 'suya' ? /suya/.test(hay) : false;
+  if(p.foodCategory && p.foodCategory !== 'snacks') return false;   // category was chosen by the seller
+  const kw = { suya:/suya/, grills:/grill|bbq|barbe|asun/, soups:/soup|stew|egusi|okro|ogbono|efo|banga|afang|oha/, swallow:/swallow|pounded|amala|\beba\b|fufu|semo|poundo/, drinks:/zobo|juice|drink|smoothie|kunu|palm wine|chapman|water/, rice:/rice|jollof|ofada/, desserts:/ice ?cream|dessert|cake|yoghurt|yogurt|parfait|gelato|waffle|pastry|cupcake/, snacks:/snack|puff|chin ?chin|meat ?pie|akara|doughnut/ }[cat];
+  return kw ? kw.test(hay) : false;
 }
 // ===== SMART SEARCH: typo tolerant, Nigerian food and service words, scored by relevance =====
 const SEARCH_SYNONYMS = {
@@ -8018,7 +8022,7 @@ function applyFeedFilters(posts){
   if(f.priceMin > 0) posts = posts.filter(p => !price(p) || price(p) >= f.priceMin);
   if(f.priceMax > 0) posts = posts.filter(p => !price(p) || price(p) <= f.priceMax);
   if(f.rating > 0) posts = posts.filter(p => partnerStats(p.authorId).avg >= f.rating);
-  if(f.delivery === 'pickup') posts = posts.filter(p => /pick/i.test(p.deliveryMethod || ''));
+  if(f.delivery === 'pickup') posts = posts.filter(p => /^pickup only|^i come to you/i.test(p.deliveryMethod || ''));
   if(f.delivery === 'delivery') posts = posts.filter(p => !/^pick/i.test(p.deliveryMethod || '') || /deliver/i.test(p.deliveryMethod || ''));
   return posts;
 }
@@ -11523,7 +11527,7 @@ function pdDate(ts){ try{ return new Date(ts).toLocaleString('en-NG',{day:'numer
 function pdMoney(v){ const n = Number(v); return (v !== '' && isFinite(n)) ? '₦' + n.toLocaleString('en-NG') : String(v); }
 function pdLabelFromKey(k){ return k.replace(/([A-Z])/g,' $1').replace(/[_-]+/g,' ').replace(/^./, c => c.toUpperCase()).trim(); }
 
-const PD_FOOD_CATS = { rice:'Rice', soups:'Soups & Stews', snacks:'Snacks & Pastries', drinks:'Drinks & Juices', grills:'Grills & Suya', swallow:'Swallow' };
+const PD_FOOD_CATS = { rice:'Rice', soups:'Soups & Stews', snacks:'Snacks & Pastries', drinks:'Drinks & Juices', grills:'Grills & Suya', swallow:'Swallow', desserts:'Desserts & Ice cream' };
 const PD_BIZ_TYPES = { artisan:'Artisan / Handyman', rider:'Dispatch / Logistics', freelancer:'Freelancer', shop:'Shop / Retailer' };
 const PD_KNOWN = new Set(['id','authorId','authorName','authorRole','authorVerified','text','image','images','imageFallback','likes','comments','reviews','reactions','ts','updatedAt','type','isFood','businessCategory','foodName','foodExtras','foodCategory','ingredients','price','originalPrice','flashSale','flashPrice','qty','bizServiceName','bizType','bizPrice','bizAvail','escrow','location','town','lga','state','mapX','mapY','retention','expiresAt','deleteAt','openSince','nextReminderAt','reminderStage','expired','boostedUntil','isBooking','bookingMeta','demo','tags','customFields','priceType','subCategory','condition','availStatus','deliveryMethod','deliveryTime','deliveryFee','stockNote','serviceLocation','duration','experience','materials','vehicle','route','pinned','category']);
 
@@ -12622,7 +12626,7 @@ function sharePost(postId){
 // ============================================================
 // ENHANCED SEARCH — filters, scope, recent searches
 // ============================================================
-let _searchScope='town';
+let _searchScope='all';
 let _searchFilters={priceMin:0,priceMax:0,rating:0,delivery:''};
 
 
@@ -12642,7 +12646,7 @@ function handleSearchEnhanced(q){
     (p.foodName&&p.foodName.toLowerCase().includes(q.toLowerCase()))||
     (p.authorName.toLowerCase().includes(q.toLowerCase()))
   );
-  if(state.session&&_searchScope!=='all'){
+  if(state.session&&_scopeTouched&&_searchScope!=='all'){
     matches=matches.filter(p=>{
       if(_searchScope==='town') return p.town===state.session.town;
       if(_searchScope==='lga')  return p.lga===state.session.lga;
@@ -18201,7 +18205,8 @@ function applySearchFilters(){
   _feedFilter = { loc:(el('filter-loc')?.value||'').trim(), scope:_scopeTouched?_searchScope:'', priceMin:_searchFilters.priceMin, priceMax:_searchFilters.priceMax, rating:_searchFilters.rating, delivery:_searchFilters.delivery };
   renderFeed();
   toggleSearchFilters();
-  showPopupNotif('🔍','Filters Applied','Results updated.');
+  var _n=0; try{ _n=document.querySelectorAll('#feed-container .post-card, #feed-container [data-post-id]').length; }catch(e){}
+  showPopupNotif('🔍','Filters applied', _n? (_n+' post'+(_n===1?'':'s')+' found.') : 'Results updated. If nothing shows, widen the location or price.');
 }
 
 function callRider(){
@@ -18235,7 +18240,9 @@ function clearSearchFilters(){
   ['filter-price-min','filter-price-max'].forEach(id=>{const e=el(id);if(e)e.value='';});
   ['filter-rating','filter-delivery','filter-loc'].forEach(id=>{const e=el(id);if(e)e.value='';});
   _feedFilter = { loc:'', scope:'', priceMin:0, priceMax:0, rating:0, delivery:'' }; _scopeTouched = false;
+  _searchFilters={priceMin:0,priceMax:0,rating:0,delivery:''}; setSearchScope('all'); _scopeTouched=false;
   try{ renderFeed(); }catch(e){}
+  showPopupNotif('🔄','Filters cleared','Showing everything again.');
 }
 
 function closeOrderTracking(){
@@ -19480,7 +19487,7 @@ window.EMEMART_SHOW_DEMO = true;
         var d = [0,0,0,0,0,0]; if(count){ var w = avg>=4.8?[.88,.1,.015,.003,.002]:avg>=4.6?[.72,.2,.05,.02,.01]:[.55,.3,.1,.03,.02], t=0; for(var k=0;k<5;k++){ d[5-k]=Math.floor(count*w[k]); t+=d[5-k]; } d[5]+=count-t; }
         seen[p.authorId] = { tier: (i % 4 === 0 ? 'premium' : i % 5 === 0 ? 'pro' : 'free'), rating: { avg: avg, count: count, orders: count * 2 + 3, dist: d } };
       }
-      if(p.isFood && !p.foodCategory){ var h=(p.foodName||'').toLowerCase(); p.foodCategory = /suya|grill|bbq|barbe|asun/.test(h)?'grills':/soup|stew|egusi|okro|ogbono|pepper|efo/.test(h)?'soups':/swallow|pounded|amala|eba|fufu|semo/.test(h)?'swallow':/zobo|juice|drink|smoothie|tea|palm wine|kunu/.test(h)?'drinks':/rice|jollof|fried|ofada|porridge|beans/.test(h)?'rice':'snacks'; }
+      if(p.isFood && !p.foodCategory){ var h=(p.foodName||'').toLowerCase(); p.foodCategory = /suya|grill|bbq|barbe|asun/.test(h)?'grills':/soup|stew|egusi|okro|ogbono|pepper|efo/.test(h)?'soups':/swallow|pounded|amala|eba|fufu|semo/.test(h)?'swallow':/ice ?cream|dessert|cake|yoghurt|yogurt|parfait|gelato|waffle|cupcake/.test(h)?'desserts':/zobo|juice|drink|smoothie|tea|palm wine|kunu/.test(h)?'drinks':/rice|jollof|fried|ofada|porridge|beans/.test(h)?'rice':'snacks'; }
       p.authorTier = seen[p.authorId].tier; p.partnerRating = seen[p.authorId].rating;
     });
   })();
