@@ -1670,8 +1670,15 @@ function unitPriceKobo(post: any): number {
   return post.extra?.flashSale && fp > 0 && fp < normal ? fp : normal;
 }
 // Delivery fee: exactly what the seller typed on the post (naira). No fee typed, or pickup only = no fee. No default amount.
-function postDeliveryKobo(post: any): number {
+function postDeliveryKobo(post: any, zone?: string): number {
   if (/pickup only|i come to you/i.test(String(post.extra?.deliveryMethod ?? ""))) return 0;
+  const zones = Array.isArray(post.extra?.deliveryZones) ? post.extra.deliveryZones : [];
+  if (zones.length) {
+    const hit = zones.find((z: any) => String(z?.area ?? "").trim().toLowerCase() === String(zone ?? "").trim().toLowerCase());
+    if (!hit) throw new HttpError(400, "Choose one of the seller's delivery areas");
+    const zf = Number(hit.fee);
+    return Number.isFinite(zf) && zf >= 0 ? Math.min(Math.round(zf * 100), 2_000_000) : 0;
+  }
   const f = Number(post.extra?.deliveryFee);
   return Number.isFinite(f) && f > 0 ? Math.min(Math.round(f * 100), 2_000_000) : 0;
 }
@@ -1681,12 +1688,12 @@ orders.post("/orders", async (c) => {
   const b = await parseBody(c, z.object({
     post_id: z.string().uuid(), quantity: z.number().int().min(1).max(100).default(1), pin: pinSchema.optional(), bio: bioSchema.optional(),
     delivery_fee_kobo: z.number().int().min(0).max(2_000_000).optional(),   // ignored: the fee comes from the seller's post, never from the phone
-    address: z.string().min(3).max(300), note: z.string().max(500).optional(),
+    address: z.string().min(3).max(300), delivery_zone: z.string().max(80).optional(), note: z.string().max(500).optional(),
     group_id: z.string().uuid().optional(),
   }));
   await confirmWithPinOrBio(p, b);
   const post = await visiblePost(b.post_id);
-  let deliveryKobo = postDeliveryKobo(post);
+  let deliveryKobo = b.group_id ? 0 : postDeliveryKobo(post, b.delivery_zone);
   let address = b.address;
   let grp: any = null;
   if (b.group_id) {
@@ -1697,7 +1704,7 @@ orders.post("/orders", async (c) => {
     if (g.host_id !== p.id) deliveryKobo = 0;   // one delivery for the group: only the host pays the fee
     else {
       const { count: hostDone } = await admin.from("group_members").select("user_id", { count: "exact", head: true }).eq("group_id", g.id).eq("user_id", p.id).not("order_id", "is", null);
-      if ((hostDone ?? 0) > 0) deliveryKobo = 0;
+      if ((hostDone ?? 0) > 0) deliveryKobo = 0; else deliveryKobo = postDeliveryKobo(post, b.delivery_zone);
     }
   }
   if (post.type === "booking") throw new HttpError(400, "Use /bookings for pre-orders");
@@ -2776,8 +2783,16 @@ async function needRiderOnline(c: any) {
 }
 partners.get("/rider/jobs", async (c) => {
   await needRiderOnline(c);
-  const { data } = await admin.from("orders").select("id, item_snapshot, delivery_address, delivery_fee_kobo, note, created_at, seller_id")
-    .eq("status", "held").is("rider_id", null).not("delivery_address", "is", null).order("created_at", { ascending: false }).limit(50);
+  const uid = c.get("uid");
+  const { data: raw } = await admin.from("orders").select("id, item_snapshot, delivery_address, delivery_fee_kobo, note, created_at, seller_id, buyer_id")
+    .eq("status", "held").is("rider_id", null).not("delivery_address", "is", null).gt("delivery_fee_kobo", 0).neq("seller_id", uid).neq("buyer_id", uid).order("created_at", { ascending: false }).limit(100);
+  // only jobs in the rider's own state, nearest local area first
+  const { data: me } = await admin.from("profiles").select("state, lga").eq("id", uid).maybeSingle();
+  const sellerIds = Array.from(new Set((raw ?? []).map((j: any) => j.seller_id)));
+  const { data: sp } = sellerIds.length ? await admin.from("profiles").select("id, state, lga").in("id", sellerIds) : { data: [] };
+  const where = new Map((sp ?? []).map((s: any) => [s.id, s]));
+  const data = (raw ?? []).filter((j: any) => !me?.state || where.get(j.seller_id)?.state === me.state)
+    .sort((a: any, b: any) => Number(where.get(b.seller_id)?.lga === me?.lga) - Number(where.get(a.seller_id)?.lga === me?.lga)).slice(0, 50);
   const bps = await riderBps();
   return c.json({ fee_bps: bps, jobs: (data ?? []).map((j: any) => ({ ...j, earn_kobo: j.delivery_fee_kobo - Math.floor(j.delivery_fee_kobo * bps / 10000) })) });
 });
@@ -2823,6 +2838,8 @@ partners.post("/rider/jobs/:id/drop", async (c) => {
 });
 partners.post("/rider/jobs/:id/accept", async (c) => {
   await needRiderOnline(c);
+  { const { data: j } = await admin.from("orders").select("buyer_id, seller_id").eq("id", c.req.param("id")).maybeSingle();
+    if (j && (j.buyer_id === c.get("uid") || j.seller_id === c.get("uid"))) throw new HttpError(400, "You cannot deliver your own order"); }
   // The "rider_id is null" condition makes this safe when two riders tap at the same time.
   const { data, error } = await admin.from("orders").update({ rider_id: c.get("uid"), delivery_status: "accepted", rider_accepted_at: new Date().toISOString() })
     .eq("id", c.req.param("id")).eq("status", "held").is("rider_id", null).select("id, buyer_id, seller_id").maybeSingle();
@@ -2835,8 +2852,12 @@ partners.post("/rider/jobs/:id/accept", async (c) => {
 partners.post("/rider/jobs/:id/status", async (c) => {
   needRider(c);
   const b = await parseBody(c, z.object({ status: z.enum(["picked_up", "on_the_way", "delivered"]) }));
-  const { data: o } = await admin.from("orders").select("id, buyer_id, seller_id, rider_id").eq("id", c.req.param("id")).maybeSingle();
+  const { data: o } = await admin.from("orders").select("id, buyer_id, seller_id, rider_id, status, delivery_status").eq("id", c.req.param("id")).maybeSingle();
   if (!o || o.rider_id !== c.get("uid")) throw new HttpError(404, "Job not found");
+  if (o.status !== "held") throw new HttpError(400, "This order is already closed");
+  { const steps = ["accepted", "picked_up", "on_the_way", "delivered"]; const cur = steps.indexOf(String(o.delivery_status ?? "accepted")), nxt = steps.indexOf(b.status);
+    if (nxt <= cur) throw new HttpError(400, "That step is already done");
+    if (nxt > cur + 1) throw new HttpError(400, "Please follow the steps in order"); }
   const patch: Record<string, unknown> = { delivery_status: b.status };
   if (b.status === "delivered") patch.rider_delivered_at = new Date().toISOString();
   await admin.from("orders").update(patch).eq("id", o.id);
@@ -2849,6 +2870,208 @@ partners.post("/rider/jobs/:id/status", async (c) => {
   return c.json({ ok: true });
 });
 
+
+// ---------- taxi: passenger offers a price, drivers accept or counter ----------
+const TAXI_VEHICLES = ["bike", "tricycle", "car"] as const;
+const RIDE_OPEN_HOURS = 1;     // an unanswered request closes by itself
+const RIDE_AUTO_RELEASE_HOURS = 6; // wallet fare is released if the passenger forgets to confirm
+async function taxiDue() {
+  const cut = new Date(Date.now() - RIDE_OPEN_HOURS * 3600_000).toISOString();
+  await admin.from("taxi_rides").update({ status: "cancelled", cancel_reason: "No driver answered in time" }).eq("status", "open").lt("created_at", cut);
+  const rel = new Date(Date.now() - RIDE_AUTO_RELEASE_HOURS * 3600_000).toISOString();
+  const { data } = await admin.from("taxi_rides").select("id").eq("status", "completed").eq("pay_method", "wallet").eq("paid_out", false).lt("completed_at", rel).limit(20);
+  for (const r of data ?? []) await taxiPayout(r.id).catch(() => {});
+}
+async function taxiPayout(rideId: string) {
+  const { data: ride } = await admin.from("taxi_rides").select("*").eq("id", rideId).maybeSingle();
+  if (!ride || ride.paid_out || ride.pay_method !== "wallet" || ride.status !== "completed" || !ride.driver_id) return;
+  const { data: claimed } = await admin.from("taxi_rides").update({ paid_out: true }).eq("id", rideId).eq("paid_out", false).select("id").maybeSingle();
+  if (!claimed) return;   // someone else paid it already
+  const fee = Math.floor(ride.agreed_kobo * (await riderBps()) / 10000);
+  await admin.rpc("ledger_post", { p_user: ride.driver_id, p_amount: ride.agreed_kobo - fee, p_kind: "adjustment", p_ref: ride.id, p_idem: `taxipay:${ride.id}`, p_meta: { reason: "taxi_fare", role: "rider" } });
+  if (fee > 0) await admin.rpc("ledger_post", { p_user: PLATFORM_WALLET, p_amount: fee, p_kind: "adjustment", p_ref: ride.id, p_idem: `taxifee:${ride.id}`, p_meta: { reason: "taxi_fee" } });
+  await notify(ride.driver_id, "taxi_paid", "Taxi fare paid", "Your fare was added to your wallet.", { ride: ride.id });
+}
+async function taxiRefund(ride: any, why: string) {
+  if (ride.pay_method !== "wallet" || !ride.held) return;
+  const { data: claimed } = await admin.from("taxi_rides").update({ held: false }).eq("id", ride.id).eq("held", true).select("id").maybeSingle();
+  if (!claimed) return;
+  await admin.rpc("ledger_post", { p_user: ride.passenger_id, p_amount: ride.agreed_kobo, p_kind: "adjustment", p_ref: ride.id, p_idem: `taxirefund:${ride.id}`, p_meta: { reason: "taxi_refund", why } });
+}
+function needTaxiDriver(c: any) { if (c.get("profile").role !== "rider") throw new HttpError(403, "Only riders can drive taxi trips"); }
+const rideCols = "id, passenger_id, driver_id, pickup, destination, vehicle, offer_kobo, agreed_kobo, pay_method, status, note, created_at, accepted_at, completed_at, paid_out, state";
+
+partners.get("/taxi/mode", async (c) => {
+  needTaxiDriver(c);
+  const { data } = await admin.from("profiles").select("taxi_on, taxi_vehicle").eq("id", c.get("uid")).maybeSingle();
+  return c.json({ on: !!data?.taxi_on, vehicle: data?.taxi_vehicle ?? null });
+});
+partners.post("/taxi/mode", async (c) => {
+  needTaxiDriver(c);
+  const b = await parseBody(c, z.object({ on: z.boolean(), vehicle: z.enum(TAXI_VEHICLES).optional() }));
+  if (b.on && !b.vehicle) throw new HttpError(400, "Choose bike, tricycle or car");
+  await admin.from("profiles").update({ taxi_on: b.on, ...(b.vehicle ? { taxi_vehicle: b.vehicle } : {}) }).eq("id", c.get("uid"));
+  return c.json({ on: b.on, vehicle: b.vehicle ?? null });
+});
+
+// Passenger asks for a ride
+partners.post("/taxi/rides", async (c) => {
+  const p = c.get("profile");
+  const b = await parseBody(c, z.object({
+    pickup: z.string().min(3).max(200), destination: z.string().min(3).max(200), vehicle: z.enum(TAXI_VEHICLES),
+    offer_naira: z.number().int().min(200).max(200000), pay_method: z.enum(["wallet", "cash"]), note: z.string().max(300).optional(),
+  }));
+  await taxiDue();
+  const { count } = await admin.from("taxi_rides").select("id", { count: "exact", head: true }).eq("passenger_id", p.id).in("status", ["open", "accepted", "arrived", "started"]);
+  if ((count ?? 0) > 0) throw new HttpError(400, "You already have a trip in progress. Finish or cancel it first.");
+  const { data, error } = await admin.from("taxi_rides").insert({
+    passenger_id: p.id, pickup: b.pickup, destination: b.destination, vehicle: b.vehicle, offer_kobo: b.offer_naira * 100,
+    pay_method: b.pay_method, note: b.note ?? null, state: (p as any).state ?? null, lga: (p as any).lga ?? null, town: (p as any).town ?? null, status: "open",
+  }).select("id").single();
+  if (error) throw new HttpError(400, error.message);
+  return c.json({ id: data.id });
+});
+
+// Passenger: my current trip and recent trips, with offers
+partners.get("/taxi/rides/mine", async (c) => {
+  await taxiDue();
+  const uid = c.get("uid");
+  const { data: rides } = await admin.from("taxi_rides").select(rideCols).eq("passenger_id", uid).order("created_at", { ascending: false }).limit(20);
+  const ids = (rides ?? []).map((r: any) => r.id);
+  const { data: offers } = ids.length ? await admin.from("taxi_offers").select("id, ride_id, driver_id, price_kobo, status").in("ride_id", ids).eq("status", "pending") : { data: [] };
+  const driverIds = Array.from(new Set([...(offers ?? []).map((o: any) => o.driver_id), ...(rides ?? []).map((r: any) => r.driver_id).filter(Boolean)]));
+  const { data: names } = driverIds.length ? await admin.from("public_profiles").select("id, full_name").in("id", driverIds) : { data: [] };
+  const { data: veh } = driverIds.length ? await admin.from("profiles").select("id, taxi_vehicle, phone").in("id", driverIds) : { data: [] };
+  const nm = new Map((names ?? []).map((n: any) => [n.id, n.full_name])); const vh = new Map((veh ?? []).map((v: any) => [v.id, v]));
+  return c.json({ rides: (rides ?? []).map((r: any) => ({
+    ...r,
+    driver_name: r.driver_id ? nm.get(r.driver_id) ?? "Driver" : null,
+    driver_phone: r.driver_id && ["accepted", "arrived", "started"].includes(r.status) ? vh.get(r.driver_id)?.phone ?? null : null,
+    offers: (offers ?? []).filter((o: any) => o.ride_id === r.id).map((o: any) => ({ id: o.id, price_kobo: o.price_kobo, driver_name: nm.get(o.driver_id) ?? "Driver", vehicle: vh.get(o.driver_id)?.taxi_vehicle ?? null })),
+  })) });
+});
+
+// Passenger takes a driver's counter-offer. A wallet fare is held until the trip is done.
+partners.post("/taxi/rides/:id/accept-offer", async (c) => {
+  const p = c.get("profile");
+  const b = await parseBody(c, z.object({ offer_id: z.string().uuid(), pin: pinSchema.optional(), bio: bioSchema.optional() }));
+  const { data: ride } = await admin.from("taxi_rides").select("*").eq("id", c.req.param("id")).maybeSingle();
+  if (!ride || ride.passenger_id !== p.id) throw new HttpError(404, "Trip not found");
+  if (ride.status !== "open") throw new HttpError(400, "This request is no longer open");
+  const { data: off } = await admin.from("taxi_offers").select("*").eq("id", b.offer_id).eq("ride_id", ride.id).eq("status", "pending").maybeSingle();
+  if (!off) throw new HttpError(400, "That offer is gone. Pick another.");
+  if (ride.pay_method === "wallet") await confirmWithPinOrBio(p, b);
+  await taxiAssign(ride, off.driver_id, off.price_kobo);
+  await admin.from("taxi_offers").update({ status: "accepted" }).eq("id", off.id);
+  await admin.from("taxi_offers").update({ status: "rejected" }).eq("ride_id", ride.id).neq("id", off.id);
+  return c.json({ ok: true });
+});
+async function taxiAssign(ride: any, driverId: string, kobo: number) {
+  if (driverId === ride.passenger_id) throw new HttpError(400, "You cannot drive your own trip");
+  if (ride.pay_method === "wallet") {
+    const { error } = await admin.rpc("ledger_post", { p_user: ride.passenger_id, p_amount: -kobo, p_kind: "adjustment", p_ref: ride.id, p_idem: `taxihold:${ride.id}`, p_meta: { reason: "taxi_hold" } });
+    if (error) throw new HttpError(400, "Insufficient wallet balance. Fund your wallet or pay cash.");
+  }
+  const { data: got } = await admin.from("taxi_rides").update({ status: "accepted", driver_id: driverId, agreed_kobo: kobo, held: ride.pay_method === "wallet", accepted_at: new Date().toISOString() })
+    .eq("id", ride.id).eq("status", "open").select("id").maybeSingle();
+  if (!got) {   // somebody else got there first: give the money back
+    if (ride.pay_method === "wallet") await admin.rpc("ledger_post", { p_user: ride.passenger_id, p_amount: kobo, p_kind: "adjustment", p_ref: ride.id, p_idem: `taxihold-undo:${ride.id}`, p_meta: { reason: "taxi_hold_undo" } });
+    throw new HttpError(409, "This request was just taken");
+  }
+  await notify(driverId, "taxi_assigned", "Trip confirmed", "A passenger accepted your price. Head to the pickup point.", { ride: ride.id });
+  await notify(ride.passenger_id, "taxi_assigned", "Driver on the way", "Your driver is coming to the pickup point.", { ride: ride.id });
+}
+
+// Passenger confirms the trip is finished: wallet fare goes to the driver
+partners.post("/taxi/rides/:id/confirm", async (c) => {
+  const uid = c.get("uid");
+  const { data: ride } = await admin.from("taxi_rides").select("*").eq("id", c.req.param("id")).maybeSingle();
+  if (!ride || ride.passenger_id !== uid) throw new HttpError(404, "Trip not found");
+  if (ride.status !== "completed") throw new HttpError(400, "The driver has not finished the trip yet");
+  await taxiPayout(ride.id);
+  return c.json({ ok: true });
+});
+
+// Either side cancels before the trip starts
+partners.post("/taxi/rides/:id/cancel", async (c) => {
+  const uid = c.get("uid");
+  const { data: ride } = await admin.from("taxi_rides").select("*").eq("id", c.req.param("id")).maybeSingle();
+  if (!ride || (ride.passenger_id !== uid && ride.driver_id !== uid)) throw new HttpError(404, "Trip not found");
+  if (!["open", "accepted", "arrived"].includes(ride.status)) throw new HttpError(400, "This trip can no longer be cancelled");
+  const by = ride.passenger_id === uid ? "passenger" : "driver";
+  const { data: got } = await admin.from("taxi_rides").update({ status: "cancelled", cancel_reason: `Cancelled by ${by}` }).eq("id", ride.id).in("status", ["open", "accepted", "arrived"]).select("id").maybeSingle();
+  if (!got) throw new HttpError(409, "Trip already changed");
+  await taxiRefund(ride, `cancelled by ${by}`);
+  await admin.from("taxi_offers").update({ status: "rejected" }).eq("ride_id", ride.id).eq("status", "pending");
+  const other = by === "passenger" ? ride.driver_id : ride.passenger_id;
+  if (other) await notify(other, "taxi_cancelled", "Trip cancelled", `The ${by} cancelled this trip.`, { ride: ride.id });
+  return c.json({ ok: true });
+});
+
+// Driver: open requests near me (same state), with my own offer if I already answered
+partners.get("/taxi/rides/open", async (c) => {
+  needTaxiDriver(c);
+  await taxiDue();
+  const uid = c.get("uid");
+  const { data: me } = await admin.from("profiles").select("taxi_on, taxi_vehicle, state, lga").eq("id", uid).maybeSingle();
+  if (!me?.taxi_on) throw new HttpError(403, "Turn on Taxi mode to see trip requests");
+  let q = admin.from("taxi_rides").select(rideCols + ", lga, town").eq("status", "open").neq("passenger_id", uid).eq("vehicle", me.taxi_vehicle).order("created_at", { ascending: false }).limit(40);
+  if (me.state) q = q.eq("state", me.state);
+  const { data: rides } = await q;
+  const ids = (rides ?? []).map((r: any) => r.id);
+  const { data: mine } = ids.length ? await admin.from("taxi_offers").select("ride_id, price_kobo, status").eq("driver_id", uid).in("ride_id", ids) : { data: [] };
+  const mm = new Map((mine ?? []).map((o: any) => [o.ride_id, o]));
+  return c.json({ rides: (rides ?? []).map((r: any) => ({ ...r, my_offer_kobo: mm.get(r.id)?.price_kobo ?? null })).sort((a: any, b: any) => Number(b.lga === me.lga) - Number(a.lga === me.lga)) });
+});
+// Driver: same price = accept now, other price = counter-offer
+partners.post("/taxi/rides/:id/offer", async (c) => {
+  needTaxiDriver(c);
+  const uid = c.get("uid");
+  const b = await parseBody(c, z.object({ price_naira: z.number().int().min(200).max(200000) }));
+  const { data: me } = await admin.from("profiles").select("taxi_on, taxi_vehicle").eq("id", uid).maybeSingle();
+  if (!me?.taxi_on) throw new HttpError(403, "Turn on Taxi mode first");
+  const { data: ride } = await admin.from("taxi_rides").select("*").eq("id", c.req.param("id")).maybeSingle();
+  if (!ride || ride.status !== "open") throw new HttpError(400, "This request is no longer open");
+  if (ride.passenger_id === uid) throw new HttpError(400, "You cannot answer your own request");
+  if (ride.vehicle !== me.taxi_vehicle) throw new HttpError(400, "This request needs a " + ride.vehicle);
+  const kobo = b.price_naira * 100;
+  if (kobo === ride.offer_kobo) {
+    if (ride.pay_method === "wallet") throw new HttpError(400, "Wallet trips are confirmed by the passenger. Send your price as an offer instead.");
+    await taxiAssign(ride, uid, kobo);
+    return c.json({ accepted: true });
+  }
+  await admin.from("taxi_offers").upsert({ ride_id: ride.id, driver_id: uid, price_kobo: kobo, status: "pending" }, { onConflict: "ride_id,driver_id" });
+  await notify(ride.passenger_id, "taxi_offer", "New taxi offer", `A driver offered ₦${b.price_naira.toLocaleString()} for your trip.`, { ride: ride.id });
+  return c.json({ accepted: false });
+});
+// Driver: my current and recent trips
+partners.get("/taxi/rides/driving", async (c) => {
+  needTaxiDriver(c);
+  await taxiDue();
+  const { data } = await admin.from("taxi_rides").select(rideCols).eq("driver_id", c.get("uid")).order("created_at", { ascending: false }).limit(30);
+  const ids = Array.from(new Set((data ?? []).map((r: any) => r.passenger_id)));
+  const { data: names } = ids.length ? await admin.from("public_profiles").select("id, full_name").in("id", ids) : { data: [] };
+  const { data: ph } = ids.length ? await admin.from("profiles").select("id, phone").in("id", ids) : { data: [] };
+  const nm = new Map((names ?? []).map((n: any) => [n.id, n.full_name])); const pm = new Map((ph ?? []).map((n: any) => [n.id, n.phone]));
+  const bps = await riderBps();
+  return c.json({ fee_bps: bps, rides: (data ?? []).map((r: any) => ({ ...r, passenger_name: nm.get(r.passenger_id) ?? "Passenger", passenger_phone: ["accepted", "arrived", "started"].includes(r.status) ? pm.get(r.passenger_id) ?? null : null })) });
+});
+partners.post("/taxi/rides/:id/status", async (c) => {
+  needTaxiDriver(c);
+  const b = await parseBody(c, z.object({ status: z.enum(["arrived", "started", "completed"]) }));
+  const { data: ride } = await admin.from("taxi_rides").select("*").eq("id", c.req.param("id")).maybeSingle();
+  if (!ride || ride.driver_id !== c.get("uid")) throw new HttpError(404, "Trip not found");
+  const order = ["accepted", "arrived", "started", "completed"];
+  if (order.indexOf(b.status) !== order.indexOf(ride.status) + 1) throw new HttpError(400, "Follow the steps in order");
+  const patch: Record<string, unknown> = { status: b.status };
+  if (b.status === "completed") patch.completed_at = new Date().toISOString();
+  const { data: got } = await admin.from("taxi_rides").update(patch).eq("id", ride.id).eq("status", ride.status).select("id").maybeSingle();
+  if (!got) throw new HttpError(409, "Trip already changed");
+  const text = { arrived: "Your driver has arrived.", started: "Your trip has started.", completed: ride.pay_method === "wallet" ? "Trip finished. Please confirm so the driver is paid." : "Trip finished. Pay your driver in cash." }[b.status];
+  await notify(ride.passenger_id, "taxi_" + b.status, "Taxi update", text, { ride: ride.id });
+  await audit(c.get("uid"), "taxi." + b.status, ride.id);
+  return c.json({ ok: true });
+});
 
 // ---------- order tracking: seller moves the order along ----------
 const PREP_STEPS = ["placed", "accepted", "preparing", "ready", "on_the_way"];
