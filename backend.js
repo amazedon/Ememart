@@ -83,10 +83,22 @@
     const unb64u = function (str) { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; const b = atob(str); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
     const flag = function (v) { try { if (v === undefined) return localStorage.getItem(KEY) === '1'; if (v) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) {} return !!v; };
     const supported = function () { return !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext); };
+    // asking the phone "do you have a fingerprint sensor?" can take a moment, so the last answer is remembered and shown at once
+    let _ready = null;
     async function platformReady() {
       if (!supported()) return false;
-      try { return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { return false; }
+      if (_ready !== null) return _ready;
+      let last = null; try { last = localStorage.getItem('ememart_bio_ready'); } catch (e) {}
+      const ask = (async function () {
+        let ok = false;
+        try { ok = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { ok = false; }
+        _ready = ok; try { localStorage.setItem('ememart_bio_ready', ok ? '1' : '0'); } catch (e) {}
+        return ok;
+      })();
+      if (last === '1') { _ready = true; return true; }   // answer instantly; the phone is asked again in the background
+      return ask;
     }
+    try { platformReady(); } catch (e) {}   // warm it up when the app opens
     const fail = function (e) {
       const n = e && e.name;
       if (n === 'NotAllowedError' || n === 'AbortError') return { success: false, cancelled: true, message: 'Fingerprint cancelled.' };
