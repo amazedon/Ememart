@@ -6044,6 +6044,7 @@ const state = {
   activePanel: 'home',
   activeFilter: 'all',
   activeCategory: null,
+  activeCuisine: null,
   activeFeedTab: 'general',
   activeFinanceTab: 'wallet',
   activeSafetyTab: 'sos',
@@ -8268,7 +8269,7 @@ function renderFeed(){
   }
 
   // Food category + filters panel
-  if(state.activeCategory && (tab === 'general' || tab === 'vendor')) posts = posts.filter(p => matchesFoodCat(p, state.activeCategory));
+  if((state.activeCategory || state.activeCuisine) && (tab === 'general' || tab === 'vendor')) posts = posts.filter(p => matchesFoodCat(p, state.activeCategory) && (!window.fpMatchesCuisine || window.fpMatchesCuisine(p)));
   posts = applyFeedFilters(posts);
 
   // Search filter
@@ -20070,7 +20071,7 @@ function requirePin(action, callback){
 <script src="bank-transfer.js?v=20261219a"></script>
 <script src="taxi.js?v=20261219a"></script>
 <script src="food-data.js?v=20261219b"></script>
-<script src="food-picker.js?v=20261220a"></script>
+<script src="food-picker.js?v=20261220b"></script>
 <script src="programs-live.js?v=20261217f"></script>
 <script src="partners-live.js?v=20261217f"></script>
 <script src="notifications-live.js?v=20261217f"></script>
