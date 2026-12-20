@@ -4361,6 +4361,11 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
       <div class="cat-card" id="cat-drinks" onclick="setCategoryFilter('drinks')"><span class="label">Drinks</span></div>
       <div class="cat-card" id="cat-desserts" onclick="setCategoryFilter('desserts')"><span class="label">Desserts</span></div>
       <div class="cat-card" id="cat-soups" onclick="setCategoryFilter('soups')"><span class="label">Soups</span></div>
+      <div class="cat-card" id="cat-beans" onclick="setCategoryFilter('beans')"><span class="label">Beans &amp; yam</span></div>
+      <div class="cat-card" id="cat-seafood" onclick="setCategoryFilter('seafood')"><span class="label">Seafood</span></div>
+      <div class="cat-card" id="cat-pasta" onclick="setCategoryFilter('pasta')"><span class="label">Pasta &amp; noodles</span></div>
+      <div class="cat-card" id="cat-fastfood" onclick="setCategoryFilter('fastfood')"><span class="label">Burgers &amp; pizza</span></div>
+      <div class="cat-card" id="cat-breakfast" onclick="setCategoryFilter('breakfast')"><span class="label">Breakfast</span></div>
     </div>
   </div>
   </div><!-- /filter-wrap -->
@@ -4564,25 +4569,42 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
 
         <div id="food-delivery-inputs" class="flex flex-col gap-3">
           <div class="flex flex-col gap-1">
-            <label class="label-sm">Food / item name*</label>
-            <input type="text" id="food-name" placeholder="Smokey Jollof Rice" class="inp">
+            <label class="label-sm">Cuisine</label>
+            <div id="fp-cuisine" class="fp-chips"></div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="label-sm">Category</label>
+            <select id="food-cat-tag" class="inp" onchange="fpCatChanged()">
+              <option value="rice">Rice &amp; grains</option>
+              <option value="beans">Beans, yam &amp; plantain</option>
+              <option value="swallow">Swallow</option>
+              <option value="soups">Soups &amp; stews</option>
+              <option value="grills">Grills &amp; BBQ</option>
+              <option value="suya">Suya</option>
+              <option value="seafood">Seafood</option>
+              <option value="pasta">Pasta &amp; noodles</option>
+              <option value="fastfood">Burgers, pizza &amp; sandwiches</option>
+              <option value="snacks">Snacks &amp; pastries</option>
+              <option value="breakfast">Breakfast, salads &amp; light meals</option>
+              <option value="drinks">Drinks &amp; juices</option>
+              <option value="desserts">Desserts &amp; Ice cream</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1 relative">
+            <label class="label-sm">Dish / item name*</label>
+            <input type="text" id="food-name" placeholder="Start typing, e.g. Fried rice" class="inp" autocomplete="off" oninput="fpNameInput(this.value)">
+            <div id="fp-dish-suggest" class="hidden"></div>
+            <div class="text-[10px] text-gray-500">Pick from the list, or type your own dish name.</div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="label-sm">Ingredients used (at least 4)*</label>
+            <button type="button" id="fp-ing-btn" class="fp-row" onclick="fpOpenSheet()">Tap to choose ingredients <span id="fp-ing-count">None yet &#8250;</span></button>
+            <div id="ing-chips" class="fp-chips" style="margin-top:6px"></div>
+            <div id="fp-allergen"></div>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div class="flex flex-col gap-1"><label class="label-sm">Price (₦)*</label><input type="number" id="food-price" placeholder="2500" class="inp"></div>
             <div class="flex flex-col gap-1"><label class="label-sm">Portions available*</label><input type="number" id="food-qty" placeholder="10" class="inp"></div>
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="label-sm">Category</label>
-            <select id="food-cat-tag" class="inp">
-              <option value="rice">Rice</option>
-              <option value="soups">Soups & Stews</option>
-              <option value="snacks">Snacks & Pastries</option>
-              <option value="drinks">Drinks & Juices</option>
-              <option value="grills">Grills</option>
-              <option value="suya">Suya</option>
-              <option value="swallow">Swallow</option>
-              <option value="desserts">Desserts & Ice cream</option>
-            </select>
           </div>
         </div>
 
@@ -4642,17 +4664,6 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
         <div class="flex flex-col gap-1">
           <label class="label-sm">What comes with it?</label>
           <input type="text" id="food-extras" placeholder="Fried plantain, coleslaw and grilled chicken" class="inp">
-        </div>
-        <div class="bg-gray-950 p-2.5 border border-gray-800 rounded-xl flex flex-col gap-2">
-          <label class="label-sm">Spices &amp; ingredients used</label>
-          <div class="text-[10px] text-gray-500 -mt-1">Tap everything you cooked with. Buyers see this list, so people with allergies can order safely. Not on the list? Type it below and tap +.</div>
-          <div id="ing-browse" class="flex flex-col gap-2"></div>
-          <div class="relative">
-            <input type="text" id="ing-search" oninput="searchIngredients(this.value)" placeholder="Search or type your own (e.g. Ugba, Peanut)" class="inp text-xs pr-10">
-            <button type="button" onclick="addCustomIng()" class="absolute right-2 top-1/2 -translate-y-1/2 bg-gray-800 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold">+</button>
-          </div>
-          <div id="ing-dropdown" class="hidden max-h-32 overflow-y-auto bg-gray-900 border border-gray-800 rounded-xl mt-1 text-xs"></div>
-          <div id="ing-chips" class="flex flex-wrap gap-1.5 mt-1"></div>
         </div>
         <div class="grid grid-cols-2 gap-2 bg-red-950/10 border border-red-900/30 p-2 rounded-xl">
           <label class="flex items-center gap-2 cursor-pointer select-none">
@@ -7958,7 +7969,7 @@ function matchesFoodCat(p, cat){
   if(p.foodCategory === cat) return true;
   const hay = ((p.foodName||'') + ' ' + (p.text||'')).toLowerCase();
   if(p.foodCategory && p.foodCategory !== 'snacks') return false;   // category was chosen by the seller
-  const kw = { suya:/suya/, grills:/grill|bbq|barbe|asun/, soups:/soup|stew|egusi|okro|ogbono|efo|banga|afang|oha/, swallow:/swallow|pounded|amala|\beba\b|fufu|semo|poundo/, drinks:/zobo|juice|drink|smoothie|kunu|palm wine|chapman|water/, rice:/rice|jollof|ofada/, desserts:/ice ?cream|dessert|cake|yoghurt|yogurt|parfait|gelato|waffle|pastry|cupcake/, snacks:/snack|puff|chin ?chin|meat ?pie|akara|doughnut/ }[cat];
+  const kw = { beans:/beans|moi ?moi|akara|okpa|plantain|dodo|yam porridge|asaro|fried yam/, seafood:/seafood|prawn|shrimp|crab|lobster|calamari|squid|oyster|fish and chips|peppered fish|periwinkle/, pasta:/pasta|spaghetti|noodle|indomie|macaroni|lasagne|ramen|pad thai/, fastfood:/burger|pizza|shawarma|sandwich|hot ?dog|fries|taco|burrito|wrap|chicken and chips|wings/, breakfast:/breakfast|omelette|pancake|waffle|scrambled|salad|coleslaw|oatmeal|akamu|pap\b|custard|cereal|toast/, suya:/suya/, grills:/grill|bbq|barbe|asun/, soups:/soup|stew|egusi|okro|ogbono|efo|banga|afang|oha/, swallow:/swallow|pounded|amala|\beba\b|fufu|semo|poundo/, drinks:/zobo|juice|drink|smoothie|kunu|palm wine|chapman|water/, rice:/rice|jollof|ofada/, desserts:/ice ?cream|dessert|cake|yoghurt|yogurt|parfait|gelato|waffle|pastry|cupcake/, snacks:/snack|puff|chin ?chin|meat ?pie|akara|doughnut/ }[cat];
   return kw ? kw.test(hay) : false;
 }
 // ===== SMART SEARCH: typo tolerant, Nigerian food and service words, scored by relevance =====
@@ -9025,7 +9036,7 @@ function submitPost(){
   if(el('food-price')) el('food-price').value = '';
   if(el('biz-service-name')) el('biz-service-name').value = '';
   resetPostExtras();
-  state.postImages = []; try{ state.selectedIngredients && state.selectedIngredients.clear(); el('ing-chips') && (el('ing-chips').innerHTML=''); }catch(e){}
+  state.postImages = []; try{ state.selectedIngredients && state.selectedIngredients.clear(); el('ing-chips') && (el('ing-chips').innerHTML=''); fpReset(); }catch(e){}
   state.postImageBase64 = null;
   clearMediaPreview();
 
@@ -11585,7 +11596,7 @@ function pdDate(ts){ try{ return new Date(ts).toLocaleString('en-NG',{day:'numer
 function pdMoney(v){ const n = Number(v); return (v !== '' && isFinite(n)) ? '₦' + n.toLocaleString('en-NG') : String(v); }
 function pdLabelFromKey(k){ return k.replace(/([A-Z])/g,' $1').replace(/[_-]+/g,' ').replace(/^./, c => c.toUpperCase()).trim(); }
 
-const PD_FOOD_CATS = { rice:'Rice', soups:'Soups & Stews', snacks:'Snacks & Pastries', drinks:'Drinks & Juices', grills:'Grills & Suya', swallow:'Swallow', desserts:'Desserts & Ice cream' };
+const PD_FOOD_CATS = { rice:'Rice', soups:'Soups & Stews', snacks:'Snacks & Pastries', drinks:'Drinks & Juices', grills:'Grills & Suya', swallow:'Swallow', desserts:'Desserts & Ice cream', beans:'Beans, yam & plantain', seafood:'Seafood', pasta:'Pasta & noodles', fastfood:'Burgers, pizza & sandwiches', breakfast:'Breakfast & light meals' };
 const PD_BIZ_TYPES = { artisan:'Artisan / Handyman', rider:'Dispatch / Logistics', freelancer:'Freelancer', shop:'Shop / Retailer' };
 const PD_KNOWN = new Set(['deliveryZones','id','authorId','authorName','authorRole','authorVerified','text','image','images','imageFallback','likes','comments','reviews','reactions','ts','updatedAt','type','isFood','businessCategory','foodName','foodExtras','foodCategory','ingredients','price','originalPrice','flashSale','flashPrice','qty','bizServiceName','bizType','bizPrice','bizAvail','escrow','location','town','lga','state','mapX','mapY','retention','expiresAt','deleteAt','openSince','nextReminderAt','reminderStage','expired','boostedUntil','isBooking','bookingMeta','demo','tags','customFields','priceType','subCategory','condition','availStatus','deliveryMethod','deliveryTime','deliveryFee','stockNote','serviceLocation','duration','experience','materials','vehicle','route','pinned','category']);
 
@@ -11904,6 +11915,7 @@ function openPostDetail(postId){
     ingEl.style.display = 'flex';
     ingEl.innerHTML = `<div class="w-full text-xs font-black text-gray-400 mb-1">🧂 Ingredients & Spices Used (${post.ingredients.length})</div>` +
       post.ingredients.map(i => `<span class="text-[10px] bg-gray-800 border border-gray-700 text-gray-300 px-2.5 py-1 rounded-full">${i}</span>`).join('');
+    try{ const al = (typeof fpAllergens==='function') ? fpAllergens(post.ingredients) : []; const nt = document.createElement('div'); nt.className='w-full'; nt.style.cssText='font-size:11px;margin-top:6px;font-weight:700;color:'+(al.length?'#fbbf24':'#9ca3af'); nt.textContent = al.length ? '\u26A0 Contains: '+al.join(', ')+'. Ask the seller if you are allergic.' : 'No common allergens flagged. Ask the seller if you have an allergy.'; ingEl.appendChild(nt); }catch(e){}
   } else { ingEl.classList.add('hidden'); }
 
   // Avail hours
@@ -13638,6 +13650,7 @@ function buildPreviewPost(){
     post.foodCategory = el('food-cat-tag')?.value || '';
     post.foodExtras   = el('food-extras')?.value.trim() || '';
     post.ingredients  = Array.from(state.selectedIngredients || []);
+    if(!fpEnough(post)) return;
     post.flashSale    = el('post-flash-sale')?.checked || false;
     post.originalPrice = post.price;
     if(post.flashSale){
@@ -18075,6 +18088,7 @@ function buildPreviewPostObject(){
     post.foodCategory = el('food-cat-tag')?.value || '';
     post.foodExtras   = el('food-extras')?.value.trim() || '';
     post.ingredients  = Array.from(state.selectedIngredients || []);
+    if(!fpEnough(post)) return;
     post.flashSale    = el('post-flash-sale')?.checked || false;
     post.originalPrice = post.price;
     if(post.flashSale){
@@ -19660,37 +19674,6 @@ document.addEventListener('click',function(e){var d=document.getElementById('sea
 })();
 </script>
 
-<style>
-#ing-browse details{border:1px solid #1f2937;border-radius:14px;background:#0b1220}
-#ing-browse summary{list-style:none;cursor:pointer;padding:10px 12px;font-size:11px;font-weight:800;color:#e5e7eb;display:flex;justify-content:space-between;align-items:center}
-#ing-browse summary::-webkit-details-marker{display:none}
-#ing-browse summary span.n{color:#10b981;font-size:10px}
-#ing-browse .grp{display:flex;flex-wrap:wrap;gap:6px;padding:2px 10px 12px}
-#ing-browse .ib{border:1px solid #243044;background:#111827;color:#cbd5e1;border-radius:999px;padding:6px 11px;font-size:11px;font-weight:600;cursor:pointer}
-#ing-browse .ib.on{background:#065f46;border-color:#10b981;color:#fff}
-body.light #ing-browse details{background:#fff;border-color:#e2e8f0}body.light #ing-browse summary{color:#0f172a}
-body.light #ing-browse .ib{background:#f1f5f9;border-color:#cbd5e1;color:#334155}body.light #ing-browse .ib.on{background:#10b981;color:#fff;border-color:#059669}
-</style>
-<script>
-(function(){
-var GROUPS=[
-['Local spices &amp; seasoning',['Iru (Locust Beans)','Ogiri (Fermented Seeds)','Ogiri Igbo','Dawadawa','Ehuru (Calabash Nutmeg)','Uda (Negro Pepper)','Uziza Seed','Prekese (Aidan Fruit)','Ofo','Achi','Ogbono (Wild Mango Seed)','Egusi (Melon Seed)','Alligator Pepper (Atare)','Grains of Selim','Fenugreek (Hulba)','Sesame Seed (Beni Seed)','Suya Spice (Yaji)','Kilishi Spice','Banga Spice','Ukpaka (Oil Bean)','Okpei','Cloves (Kanafuru)','African Nutmeg','Crayfish (Ground)','Dried Pepper (Ground)','Cameroon Pepper','Scotch Bonnet (Rodo)','Tatashe (Red Bell Pepper)','Ginger (Fresh)','Ginger (Dried/Powder)','Garlic (Fresh)','Onion','Scent Leaf (Nchanwu)','Uziza Leaf','Utazi Leaf']],
-['Sealed seasoning &amp; packs',['Maggi Cubes','Knorr Cubes','Royco','Onga','Curry Powder','Thyme','Mixed Spice','All-purpose Seasoning','Jollof Seasoning','Chicken Seasoning','Beef Seasoning','Fish Seasoning','Garlic Powder','Ginger Powder','Onion Powder','Paprika','Black Pepper (Ground)','White Pepper','Cayenne Pepper','Chili Flakes','Oregano','Rosemary','Basil','Parsley','Bay Leaf','Cinnamon','Nutmeg','Turmeric','Cumin','Coriander','Salt','Sugar','Soy Sauce','Vinegar','Coconut Milk','Baking Powder']],
-['Oils &amp; bases',['Palm Oil','Groundnut Oil','Vegetable Oil','Olive Oil','Butter','Margarine','Tomato Paste','Tomato Puree','Tomato (Fresh)','Red Onion','Shallots','Spring Onion','Stock (Chicken)','Stock (Beef)','Stock (Fish)','Groundnut Paste','Peanut']]
-];
-function esc(t){return String(t).replace(/'/g,"&#39;");}
-function build(){var w=document.getElementById('ing-browse');if(!w)return;
- if(!w.dataset.built){w.dataset.built=1;var h='';GROUPS.forEach(function(g,i){h+='<details'+(i===0?' open':'')+'><summary>'+g[0]+'<span class="n" data-g="'+i+'"></span></summary><div class="grp">'+g[1].map(function(x){return '<button type="button" class="ib" data-v="'+esc(x)+'">'+x+'</button>';}).join('')+'</div></details>';});w.innerHTML=h;
-  w.addEventListener('click',function(e){var b=e.target.closest('.ib');if(!b)return;var v=b.getAttribute('data-v').replace(/&#39;/g,"'");var S=state.selectedIngredients;S.has(v)?S.delete(v):S.add(v);renderIngChips();});}
- refresh();}
-function refresh(){var w=document.getElementById('ing-browse');if(!w||!w.dataset.built)return;var S=state.selectedIngredients;
- w.querySelectorAll('.ib').forEach(function(b){b.classList.toggle('on',S.has(b.getAttribute('data-v').replace(/&#39;/g,"'")));});
- w.querySelectorAll('summary .n').forEach(function(n,i){var c=0;GROUPS[i][1].forEach(function(x){if(S.has(x))c++;});n.textContent=c?c+' picked':'';});}
-var _r=window.renderIngChips;window.renderIngChips=function(){_r.apply(this,arguments);refresh();};
-var _rm=window.removeIng;window.removeIng=function(){_rm.apply(this,arguments);};
-document.addEventListener('DOMContentLoaded',build);setTimeout(build,800);setInterval(refresh,1500);
-})();
-</script>
 </body>
 </html>
 
@@ -20086,6 +20069,8 @@ function requirePin(action, callback){
 <script src="orders-live.js?v=20261217f"></script>
 <script src="bank-transfer.js?v=20261219a"></script>
 <script src="taxi.js?v=20261219a"></script>
+<script src="food-data.js?v=20261219b"></script>
+<script src="food-picker.js?v=20261219b"></script>
 <script src="programs-live.js?v=20261217f"></script>
 <script src="partners-live.js?v=20261217f"></script>
 <script src="notifications-live.js?v=20261217f"></script>
