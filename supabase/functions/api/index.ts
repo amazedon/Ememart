@@ -2871,6 +2871,41 @@ partners.post("/rider/jobs/:id/status", async (c) => {
 });
 
 
+// ---------- dishes and ingredients that vendors add (public straight away, no approval) ----------
+function cleanFoodName(s: string): string {
+  const x = s.replace(/[^A-Za-z0-9 ()'&\/.\-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+  return x.split(" ").map((w) => ((w === w.toLowerCase() || w === w.toUpperCase()) && /^[A-Za-z]/.test(w)) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w).join(" ");
+}
+partners.get("/catalog/custom", async (c) => {
+  const { data } = await admin.from("food_custom").select("kind, name, cuisine, category, ingredients").order("uses", { ascending: false }).limit(5000);
+  const rows = data ?? [];
+  return c.json({
+    ingredients: rows.filter((r: any) => r.kind === "ingredient").map((r: any) => ({ name: r.name })),
+    dishes: rows.filter((r: any) => r.kind === "dish").map((r: any) => ({ name: r.name, cuisine: r.cuisine, category: r.category, ingredients: r.ingredients })),
+  });
+});
+partners.post("/catalog/custom", async (c) => {
+  const uid = c.get("uid");
+  const b = await parseBody(c, z.object({
+    kind: z.enum(["ingredient", "dish"]), name: z.string().min(2).max(60),
+    cuisine: z.enum(["A", "W", "S", "O"]).optional(), category: z.string().max(20).optional(),
+    ingredients: z.array(z.string().max(60)).max(40).optional(),
+  }));
+  const name = cleanFoodName(b.name);
+  if (!/^[A-Za-z][A-Za-z0-9 ()'&\/.\-]{1,39}$/.test(name)) throw new HttpError(400, "Use letters and numbers for the name");
+  const nameKey = name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  if (nameKey.length < 2) throw new HttpError(400, "That name is too short");
+  const { data: have } = await admin.from("food_custom").select("id, uses").eq("kind", b.kind).eq("name_key", nameKey).maybeSingle();
+  if (have) { await admin.from("food_custom").update({ uses: (have.uses ?? 1) + 1 }).eq("id", have.id); return c.json({ ok: true, existing: true }); }
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const { count } = await admin.from("food_custom").select("id", { count: "exact", head: true }).eq("created_by", uid).gte("created_at", since);
+  if ((count ?? 0) >= 40) throw new HttpError(429, "You have added a lot today. Try again tomorrow.");
+  const ing = b.kind === "dish" ? Array.from(new Set((b.ingredients ?? []).map(cleanFoodName).filter((x) => x.length >= 2))).slice(0, 30) : [];
+  const { error } = await admin.from("food_custom").insert({ kind: b.kind, name, name_key: nameKey, cuisine: b.cuisine ?? null, category: b.category ?? null, ingredients: ing, created_by: uid });
+  if (error && !String(error.message).includes("duplicate")) throw new HttpError(400, error.message);
+  return c.json({ ok: true });
+});
+
 // ---------- taxi: passenger offers a price, drivers accept or counter ----------
 const TAXI_VEHICLES = ["bike", "tricycle", "car"] as const;
 const RIDE_OPEN_HOURS = 1;     // an unanswered request closes by itself
