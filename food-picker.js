@@ -94,18 +94,72 @@
     var toks = q.split(/\s+/).filter(Boolean), cat = E('food-cat-tag') ? E('food-cat-tag').value : '';
     var r = dishes.filter(function (d) {
       var n = d[0].toLowerCase();
-      if (!toks.length) return d[1] === S.cuisine && d[2] === cat;
+      if (S.cuisine !== 'O' && d[1] !== S.cuisine) return false;
+      if (!toks.length) return d[2] === cat;
       return toks.every(function (t) { return n.indexOf(t) >= 0; });
     });
     r.sort(function (a, b) { return (b[1] === S.cuisine) - (a[1] === S.cuisine) || (b[2] === cat) - (a[2] === cat) || a[0].length - b[0].length; });
     return r.slice(0, 8);
   }
 
+  // ---- cuisine -> categories ----
+  var CUCATS = {
+    A: ['rice','beans','swallow','soups','grills','suya','seafood','snacks','breakfast','drinks','desserts'],
+    W: ['fastfood','pasta','grills','soups','breakfast','snacks','seafood','desserts','drinks'],
+    S: ['rice','pasta','soups','grills','snacks','seafood','desserts','drinks'],
+    O: FD.categories.map(function (c) { return c[0]; })
+  };
+  var CULAB = {
+    W: { pasta: 'Pasta', fastfood: 'Burgers, pizza & sandwiches', breakfast: 'Breakfast & salads' },
+    S: { pasta: 'Noodles', soups: 'Soups & broths', grills: 'Grills & skewers', snacks: 'Snacks & dumplings', drinks: 'Drinks & tea' }
+  };
+  function cuLabel(cu, k) { return (CULAB[cu] && CULAB[cu][k]) || catLabel(k); }
+  function paintCats() {
+    var sl = E('food-cat-tag'); if (!sl) return;
+    var keep = sl.value, ok = CUCATS[S.cuisine] || CUCATS.O;
+    sl.innerHTML = ok.map(function (k) { return '<option value="' + k + '">' + esc(cuLabel(S.cuisine, k)) + '</option>'; }).join('');
+    sl.value = ok.indexOf(keep) >= 0 ? keep : ok[0];
+  }
+  // which cuisine a post belongs to (older posts have none saved, so it is guessed from the dish name)
+  window.fpPostCuisine = function (p) {
+    if (p.foodCuisine) return p.foodCuisine;
+    var d = detectDish(p.foodName || '');
+    if (d) return d[1];
+    var c = p.foodCategory;
+    if (c === 'swallow' || c === 'suya' || c === 'beans') return 'A';
+    if (c === 'fastfood') return 'W';
+    return '';
+  };
+  window.fpMatchesCuisine = function (p) {
+    var cu = state.activeCuisine; if (!cu) return true;
+    if (!(p.isFood || p.businessCategory === 'food')) return false;
+    var pc = window.fpPostCuisine(p); return pc === cu || pc === 'O';
+  };
+  window.fpHomeCuisine = function (cu) {
+    state.activeCuisine = cu || null;
+    var ok = cu ? CUCATS[cu] : null;
+    [].forEach.call(document.querySelectorAll('#food-cat-list .cat-card'), function (c) {
+      var k = c.id.replace('cat-', ''), lab = c.querySelector('.label');
+      if (lab) { if (!lab.dataset.o) lab.dataset.o = lab.innerHTML; lab.innerHTML = cu ? esc(cuLabel(cu, k)) : lab.dataset.o; }
+      c.style.display = (!ok || ok.indexOf(k) >= 0) ? '' : 'none';
+    });
+    if (state.activeCategory && ok && ok.indexOf(state.activeCategory) < 0) { state.activeCategory = null; [].forEach.call(document.querySelectorAll('.cat-card'), function (c) { c.classList.remove('active'); }); var cb = E('clear-cat-btn'); if (cb) cb.classList.add('hidden'); }
+    [].forEach.call(document.querySelectorAll('#home-cuisine [data-hc]'), function (b) { b.classList.toggle('on', (b.dataset.hc || '') === (cu || '')); });
+    if (window.renderFeed) window.renderFeed();
+  };
+  function homeCuisineRow() {
+    var list = E('food-cat-list'); if (!list || E('home-cuisine')) return;
+    var d = document.createElement('div'); d.id = 'home-cuisine'; d.className = 'fp-chips'; d.style.marginBottom = '8px';
+    d.innerHTML = '<button type="button" class="fp-chip on" data-hc="">All</button>' + FD.cuisines.slice(0, 3).map(function (c) { return '<button type="button" class="fp-chip" data-hc="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+    d.onclick = function (e) { var b = e.target.closest('[data-hc]'); if (b) window.fpHomeCuisine(b.dataset.hc); };
+    list.parentNode.insertBefore(d, list);
+  }
+
   // ---- form pieces ----
   function paintCuisine() {
     var w = E('fp-cuisine'); if (!w) return;
     w.innerHTML = FD.cuisines.map(function (c) { return '<button type="button" class="fp-chip' + (S.cuisine === c[0] ? ' on' : '') + '" data-c="' + c[0] + '">' + c[1] + '</button>'; }).join('');
-    w.onclick = function (e) { var b = e.target.closest('[data-c]'); if (!b) return; S.cuisine = b.dataset.c; S.dish = null; paintCuisine(); };
+    w.onclick = function (e) { var b = e.target.closest('[data-c]'); if (!b) return; S.cuisine = b.dataset.c; S.dish = null; paintCuisine(); paintCats(); var n = E('food-name'); if (n && n.value) window.fpNameInput(n.value); };
   }
   window.fpNameInput = function (v) {
     S.dish = null;
@@ -116,7 +170,7 @@
     box.classList.remove('hidden');
     box.onclick = function (e) {
       var b = e.target.closest('[data-i]'); if (!b) return; var d = r[+b.dataset.i];
-      E('food-name').value = d[0]; S.dish = d; S.cuisine = d[1]; paintCuisine();
+      E('food-name').value = d[0]; S.dish = d; S.cuisine = d[1]; paintCuisine(); paintCats();
       var c = E('food-cat-tag'); if (c) c.value = d[2];
       box.classList.add('hidden'); fpRefresh();
     };
@@ -130,8 +184,8 @@
     if (a) a.innerHTML = !L.length ? '<span class="fp-note">Pick at least ' + MIN + '. Buyers see this list before they order.</span>'
       : (n < MIN ? '<span class="fp-warn">Pick ' + (MIN - n) + ' more (minimum ' + MIN + ').</span> ' : '') + (allergensOf(L).length ? '<span class="fp-warn">\u26A0 Contains: ' + allergensOf(L).join(', ') + '</span>' : '<span class="fp-note">No common allergens flagged.</span>');
   }
-  window.fpRefresh = function () { paintCuisine(); paintRow(); };
-  window.fpReset = function () { S.dish = null; S.cuisine = 'A'; paintCuisine(); paintRow(); };
+  window.fpRefresh = function () { paintCuisine(); paintCats(); paintRow(); };
+  window.fpReset = function () { S.dish = null; S.cuisine = 'A'; paintCuisine(); paintCats(); paintRow(); };
   var _ric = window.renderIngChips;
   window.renderIngChips = function () {
     var w = E('ing-chips'); if (!w) return;
@@ -256,7 +310,7 @@
 
   function init() {
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    index(); paintCuisine(); window.renderIngChips(); loadCustom();
+    index(); paintCuisine(); paintCats(); homeCuisineRow(); window.renderIngChips(); loadCustom();
     document.addEventListener('click', function (e) { var b = E('fp-dish-suggest'); if (b && !e.target.closest('#fp-dish-suggest') && e.target.id !== 'food-name') b.classList.add('hidden'); });
     var n = E('food-name'); if (n) n.addEventListener('focus', function () { window.fpNameInput(n.value); });
   }
