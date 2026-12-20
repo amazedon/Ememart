@@ -94,7 +94,7 @@
     var toks = q.split(/\s+/).filter(Boolean), cat = E('food-cat-tag') ? E('food-cat-tag').value : '';
     var r = dishes.filter(function (d) {
       var n = d[0].toLowerCase();
-      if (S.cuisine !== 'O' && d[1] !== S.cuisine) return false;
+      if (S.cuisine !== 'O' && d[1] !== S.cuisine && d[1] !== 'O') return false;
       if (!toks.length) return d[2] === cat;
       return toks.every(function (t) { return n.indexOf(t) >= 0; });
     });
