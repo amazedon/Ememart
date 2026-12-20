@@ -4586,7 +4586,7 @@ document.documentElement.style.colorScheme=t;}catch(e){}})();
               <option value="fastfood">Burgers, pizza &amp; sandwiches</option>
               <option value="snacks">Snacks &amp; pastries</option>
               <option value="breakfast">Breakfast, salads &amp; light meals</option>
-              <option value="drinks">Drinks &amp; juices</option>
+              <option value="drinks">Drinks, minerals &amp; juices</option>
               <option value="desserts">Desserts &amp; Ice cream</option>
             </select>
           </div>
@@ -7970,7 +7970,7 @@ function matchesFoodCat(p, cat){
   if(p.foodCategory === cat) return true;
   const hay = ((p.foodName||'') + ' ' + (p.text||'')).toLowerCase();
   if(p.foodCategory && p.foodCategory !== 'snacks') return false;   // category was chosen by the seller
-  const kw = { beans:/beans|moi ?moi|akara|okpa|plantain|dodo|yam porridge|asaro|fried yam/, seafood:/seafood|prawn|shrimp|crab|lobster|calamari|squid|oyster|fish and chips|peppered fish|periwinkle/, pasta:/pasta|spaghetti|noodle|indomie|macaroni|lasagne|ramen|pad thai/, fastfood:/burger|pizza|shawarma|sandwich|hot ?dog|fries|taco|burrito|wrap|chicken and chips|wings/, breakfast:/breakfast|omelette|pancake|waffle|scrambled|salad|coleslaw|oatmeal|akamu|pap\b|custard|cereal|toast/, suya:/suya/, grills:/grill|bbq|barbe|asun/, soups:/soup|stew|egusi|okro|ogbono|efo|banga|afang|oha/, swallow:/swallow|pounded|amala|\beba\b|fufu|semo|poundo/, drinks:/zobo|juice|drink|smoothie|kunu|palm wine|chapman|water/, rice:/rice|jollof|ofada/, desserts:/ice ?cream|dessert|cake|yoghurt|yogurt|parfait|gelato|waffle|pastry|cupcake/, snacks:/snack|puff|chin ?chin|meat ?pie|akara|doughnut/ }[cat];
+  const kw = { beans:/beans|moi ?moi|akara|okpa|plantain|dodo|yam porridge|asaro|fried yam/, seafood:/seafood|prawn|shrimp|crab|lobster|calamari|squid|oyster|fish and chips|peppered fish|periwinkle/, pasta:/pasta|spaghetti|noodle|indomie|macaroni|lasagne|ramen|pad thai/, fastfood:/burger|pizza|shawarma|sandwich|hot ?dog|fries|taco|burrito|wrap|chicken and chips|wings/, breakfast:/breakfast|omelette|pancake|waffle|scrambled|salad|coleslaw|oatmeal|akamu|pap\b|custard|cereal|toast/, suya:/suya/, grills:/grill|bbq|barbe|asun/, soups:/soup|stew|egusi|okro|ogbono|efo|banga|afang|oha/, swallow:/swallow|pounded|amala|\beba\b|fufu|semo|poundo/, drinks:/zobo|juice|drink|smoothie|kunu|palm wine|chapman|water|malt|beer|lager|stout|yoghurt|yogurt|yogo|cola|fanta|sprite|pepsi|7up|mirinda|schweppes|soda|mineral|milk|energy|chivita|five alive|ribena|capri/, rice:/rice|jollof|ofada/, desserts:/ice ?cream|dessert|cake|yoghurt|yogurt|parfait|gelato|waffle|pastry|cupcake/, snacks:/snack|puff|chin ?chin|meat ?pie|akara|doughnut/ }[cat];
   return kw ? kw.test(hay) : false;
 }
 // ===== SMART SEARCH: typo tolerant, Nigerian food and service words, scored by relevance =====
@@ -7980,7 +7980,7 @@ const SEARCH_SYNONYMS = {
   egusi:['soup','swallow'], efo:['soup','vegetable'], okro:['soup'], ogbono:['soup'], banga:['soup'], afang:['soup'], edikang:['soup'], oha:['soup'], ewedu:['soup','amala'], pepper:['soup','peppersoup'], peppersoup:['soup','pepper soup'],
   suya:['grills','grill','asun'], asun:['grills','suya'], kilishi:['suya','snacks'], bbq:['grills','suya'], barbecue:['grills','suya'], grill:['grills'], grilled:['grills'], fish:['grills','catfish'],
   puffpuff:['snacks','puff puff'], 'puff puff':['snacks'], chinchin:['snacks','chin chin'], 'chin chin':['snacks'], meatpie:['snacks','pie'], 'meat pie':['snacks'], akara:['snacks','beans'], moinmoin:['beans','moin moin'], 'moin moin':['beans'],
-  zobo:['drinks','drink'], kunu:['drinks'], 'chapman':['drinks'], juice:['drinks'], smoothie:['drinks'], water:['drinks'], 
+  zobo:['drinks','drink'], mineral:['drinks','soda','cola'], minerals:['drinks','soda','cola'], soda:['drinks'], malt:['drinks','maltina'], beer:['drinks','lager'], yoghurt:['drinks','yogurt'], yogurt:['drinks','yoghurt'], kunu:['drinks'], 'chapman':['drinks'], juice:['drinks'], smoothie:['drinks'], water:['drinks'], 
   okada:['rider','bike','dispatch'], bike:['rider','dispatch','okada'], motorcycle:['rider','dispatch'], dispatch:['rider','delivery'], delivery:['rider','dispatch'], courier:['rider','dispatch'], keke:['rider','tricycle'],
   tailor:['artisan','fashion','sewing'], seamstress:['tailor','fashion'], fashion:['tailor'], plumber:['artisan','plumbing'], plumbing:['plumber'], electrician:['artisan','electrical'], electrical:['electrician'],
   carpenter:['artisan','furniture'], mechanic:['artisan','car'], painter:['artisan','painting'], barber:['artisan','haircut','grooming'], hairdresser:['artisan','hair','braids'], braids:['hair','hairdresser'], makeup:['beauty','artisan'], cleaner:['cleaning'], cleaning:['cleaner'], welder:['artisan','welding'], tiler:['artisan','tiling'], ac:['air conditioner','technician'], technician:['artisan','repair'], repair:['technician','artisan']
@@ -20070,8 +20070,8 @@ function requirePin(action, callback){
 <script src="orders-live.js?v=20261217f"></script>
 <script src="bank-transfer.js?v=20261219a"></script>
 <script src="taxi.js?v=20261219a"></script>
-<script src="food-data.js?v=20261219b"></script>
-<script src="food-picker.js?v=20261220b"></script>
+<script src="food-data.js?v=20261220c"></script>
+<script src="food-picker.js?v=20261220c"></script>
 <script src="programs-live.js?v=20261217f"></script>
 <script src="partners-live.js?v=20261217f"></script>
 <script src="notifications-live.js?v=20261217f"></script>
