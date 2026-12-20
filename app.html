@@ -6858,7 +6858,7 @@ async function submitNewPassword() {
 
 async function handleSignOut(){
   try { await apiPost('auth.php','logout',{}); } catch(e){}
-  state.session = null;
+  state.session = null; window._pendingRole = null; window._roleChecked = false;
   localStorage.removeItem('ememart_user');
   setTimeout(function(){ try{ refreshBioUi(); }catch(e){} }, 400);
   const sbSignout = el('session-balance');
@@ -12241,8 +12241,12 @@ async function saveProfileForm(){
     if(role){
       const res = await apiPost('role.php', 'switch', { role });
       if(res && res.success){
-        if(res.approved) s.role = role; else window._pendingRole = role;
-      } else { showPopupNotif('❌','Could not set type', (res && res.message) || 'Try again.'); }
+        if(res.approved){ s.role = role; if(state.session) state.session.role = role; }
+        else { window._pendingRole = role; showPopupNotif('📨','Request sent','Your account type needs admin approval. You can keep using Ememart while you wait.'); }
+      } else {
+        showPopupNotif('❌','Could not set account type', (res && res.message) || 'Please try again.');
+        return;   // stay on this form so you can see what went wrong
+      }
     }
     try{ saveState(); }catch(e){}
     try{ syncAccountDisplay(); initPostPanelForRole(); updateRoleChangeStatusBadge(); }catch(e){}
@@ -12258,6 +12262,22 @@ function ensureProfileForPosting(after){
   if(!profileGap().length) return true;
   if(window._pendingRole && (state.session.role||'user') === 'user' && profileGap().length === 0) return true;
   openProfileModal(true, after);
+  // The form can be showing only because this device has not yet asked the server about a pending or changed account type.
+  if((state.session.role||'user') === 'user' && !window._pendingRole && !window._roleChecked){
+    window._roleChecked = true;
+    (async () => {
+      try{
+        const r = await apiPost('role.php','status',{});
+        if(r && r.success){
+          window._pendingRole = r.pending_role || null;
+          if(r.role && r.role !== 'user' && state.session){ state.session.role = r.role; try{ saveState(); syncAccountDisplay(); initPostPanelForRole(); }catch(e){} }
+        }
+      }catch(e){}
+      if(!profileGap().length && !el('profile-modal').classList.contains('hidden')){
+        el('profile-modal').classList.add('hidden'); _pmAfter = null; if(after) after();
+      }
+    })();
+  }
   return false;
 }
 
