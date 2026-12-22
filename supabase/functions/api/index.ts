@@ -782,7 +782,10 @@ me.post("/me/role", async (c) => {
   const { data: adm } = await admin.from("admin_users").select("user_id").eq("user_id", p.id).maybeSingle();
   if (adm) throw new HttpError(409, "Admin accounts cannot switch type");
   if ((p.role_changes ?? 0) === 0) {
-    await admin.from("profiles").update({ role: b.role, role_changes: 1, ...(p.business_verified ? { business_verified: false, business_verified_at: null, business_name: null, business_edit_left: 1 } : {}) }).eq("id", p.id);
+    const { error: upErr } = await admin.from("profiles").update({ role: b.role, role_changes: 1, ...(p.business_verified ? { business_verified: false, business_verified_at: null, business_name: null, business_edit_left: 1 } : {}) }).eq("id", p.id);
+    if (upErr) throw new HttpError(400, "Could not change your account type: " + upErr.message);
+    const { data: chk } = await admin.from("profiles").select("role").eq("id", p.id).maybeSingle();
+    if (!chk || chk.role !== b.role) throw new HttpError(500, "Your account type did not save. Please try again or contact support.");
     return c.json({ approved: true, role: b.role });
   }
   const { data: open } = await admin.from("role_applications").select("id").eq("user_id", p.id).eq("status", "pending").maybeSingle();
@@ -2881,13 +2884,14 @@ partners.get("/catalog/custom", async (c) => {
   const rows = data ?? [];
   return c.json({
     ingredients: rows.filter((r: any) => r.kind === "ingredient").map((r: any) => ({ name: r.name })),
+    places: rows.filter((r: any) => r.kind === "place").map((r: any) => ({ name: r.name })),
     dishes: rows.filter((r: any) => r.kind === "dish").map((r: any) => ({ name: r.name, cuisine: r.cuisine, category: r.category, ingredients: r.ingredients })),
   });
 });
 partners.post("/catalog/custom", async (c) => {
   const uid = c.get("uid");
   const b = await parseBody(c, z.object({
-    kind: z.enum(["ingredient", "dish"]), name: z.string().min(2).max(60),
+    kind: z.enum(["ingredient", "dish", "place"]), name: z.string().min(2).max(60),
     cuisine: z.enum(["A", "W", "S", "O"]).optional(), category: z.string().max(20).optional(),
     ingredients: z.array(z.string().max(60)).max(40).optional(),
   }));
