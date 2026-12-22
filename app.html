@@ -8271,6 +8271,7 @@ function renderFeed(){
   // Food category + filters panel
   if((state.activeCategory || state.activeCuisine) && (tab === 'general' || tab === 'vendor')) posts = posts.filter(p => matchesFoodCat(p, state.activeCategory) && (!window.fpMatchesCuisine || window.fpMatchesCuisine(p)));
   posts = applyFeedFilters(posts);
+  if(tab === 'rider' && window.rsFilter) posts = posts.filter(window.rsFilter);
 
   // Search filter
   const _scores = new Map();
@@ -9037,7 +9038,7 @@ function submitPost(){
   if(el('food-price')) el('food-price').value = '';
   if(el('biz-service-name')) el('biz-service-name').value = '';
   resetPostExtras();
-  state.postImages = []; try{ state.selectedIngredients && state.selectedIngredients.clear(); el('ing-chips') && (el('ing-chips').innerHTML=''); fpReset(); }catch(e){}
+  state.postImages = []; try{ state.selectedIngredients && state.selectedIngredients.clear(); el('ing-chips') && (el('ing-chips').innerHTML=''); fpReset(); window.rsReset && window.rsReset(); }catch(e){}
   state.postImageBase64 = null;
   clearMediaPreview();
 
@@ -11599,7 +11600,7 @@ function pdLabelFromKey(k){ return k.replace(/([A-Z])/g,' $1').replace(/[_-]+/g,
 
 const PD_FOOD_CATS = { rice:'Rice', soups:'Soups & Stews', snacks:'Snacks & Pastries', drinks:'Drinks & Juices', grills:'Grills & Suya', swallow:'Swallow', desserts:'Desserts & Ice cream', beans:'Beans, yam & plantain', seafood:'Seafood', pasta:'Pasta & noodles', fastfood:'Burgers, pizza & sandwiches', breakfast:'Breakfast & light meals' };
 const PD_BIZ_TYPES = { artisan:'Artisan / Handyman', rider:'Dispatch / Logistics', freelancer:'Freelancer', shop:'Shop / Retailer' };
-const PD_KNOWN = new Set(['deliveryZones','id','authorId','authorName','authorRole','authorVerified','text','image','images','imageFallback','likes','comments','reviews','reactions','ts','updatedAt','type','isFood','businessCategory','foodName','foodExtras','foodCategory','ingredients','price','originalPrice','flashSale','flashPrice','qty','bizServiceName','bizType','bizPrice','bizAvail','escrow','location','town','lga','state','mapX','mapY','retention','expiresAt','deleteAt','openSince','nextReminderAt','reminderStage','expired','boostedUntil','isBooking','bookingMeta','demo','tags','customFields','priceType','subCategory','condition','availStatus','deliveryMethod','deliveryTime','deliveryFee','stockNote','serviceLocation','duration','experience','materials','vehicle','route','pinned','category']);
+const PD_KNOWN = new Set(['riderServices','riderBase','deliveryZones','id','authorId','authorName','authorRole','authorVerified','text','image','images','imageFallback','likes','comments','reviews','reactions','ts','updatedAt','type','isFood','businessCategory','foodName','foodExtras','foodCategory','ingredients','price','originalPrice','flashSale','flashPrice','qty','bizServiceName','bizType','bizPrice','bizAvail','escrow','location','town','lga','state','mapX','mapY','retention','expiresAt','deleteAt','openSince','nextReminderAt','reminderStage','expired','boostedUntil','isBooking','bookingMeta','demo','tags','customFields','priceType','subCategory','condition','availStatus','deliveryMethod','deliveryTime','deliveryFee','stockNote','serviceLocation','duration','experience','materials','vehicle','route','pinned','category']);
 
 function buildPostDetailSections(post, ctx){
   const S = { basic:[], delivery:[], more:[] };
@@ -11621,7 +11622,8 @@ function buildPostDetailSections(post, ctx){
   add('basic','Duration', post.duration);
   add('basic','Experience', post.experience);
   add('basic','Vehicle', post.vehicle);
-  add('basic','Route / area', post.route, { wide:true });
+  if(isRider && window.rsDetailItems) window.rsDetailItems(post).forEach(it => S.basic.push(it));
+  add('basic','Route / area', post.riderServices ? '' : post.route, { wide:true });
   add('basic','Materials / what\'s included', post.materials, { wide:true });
   add('basic','Comes with', post.foodExtras, { wide:true });
   add('basic','Ingredients', post.ingredients, { wide:true, chips:true });
@@ -11707,7 +11709,7 @@ function renderPostDetailExtras(post, ctx){
   if(isFood && expired) st = 'Closed';
   else if(!st && isFood){ st = soldOut ? 'Sold out' : isOpen ? 'Open now' : 'Closed'; }
   if(st){
-    if(/closed|out of stock|sold|expired/i.test(st)) stCls = 'bad';
+    if(/closed|busy|out of stock|sold|expired/i.test(st)) stCls = 'bad';
     html += `<span class="pd-pill ${stCls}" ${isFood&&post.expiresAt&&!expired?`data-st-exp="${post.expiresAt}"`:''}>${pdEsc(st)}</span>`;
   }
   if(isFood && post.qty > 0 && !expired && !soldOut) html += `<span class="pd-pill">${post.qty} left</span>`;
@@ -13683,6 +13685,7 @@ function buildPreviewPost(){
     post.bizType        = el('biz-artisan-type')?.value || '';
     post.bizPrice       = parseFloat(el('biz-price')?.value) || 0;
     post.bizAvail       = el('biz-avail')?.value.trim() || 'Available';
+    if(post.bizType === 'rider' && window.rsApply && !window.rsApply(post, false)) return;
     // Sync authorRole so feed tab filters work
     if(post.bizType === 'rider') post.authorRole = 'rider';
     else if(['artisan','freelancer','shop'].includes(post.bizType)) post.authorRole = 'artisan';
@@ -18121,6 +18124,7 @@ function buildPreviewPostObject(){
     post.bizType        = el('biz-artisan-type')?.value || '';
     post.bizPrice       = parseFloat(el('biz-price')?.value) || 0;
     post.bizAvail       = el('biz-avail')?.value.trim() || 'Available';
+    if(post.bizType === 'rider' && window.rsApply) window.rsApply(post, true);
   }
 
   if(state.postType === 'business') Object.assign(post, collectPostExtras());
@@ -20092,6 +20096,8 @@ function requirePin(action, callback){
 <script src="taxi.js?v=20261219a"></script>
 <script src="food-data.js?v=20261220c"></script>
 <script src="food-picker.js?v=20261220c"></script>
+<script src="ng-places.js?v=20261222a"></script>
+<script src="rider-services.js?v=20261222a"></script>
 <script src="programs-live.js?v=20261217f"></script>
 <script src="partners-live.js?v=20261217f"></script>
 <script src="notifications-live.js?v=20261217f"></script>
